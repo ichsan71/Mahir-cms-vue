@@ -21,6 +21,23 @@ export const LIST_LEAVE_AT_WORK_HOUR = gql`
           expectedCheckOut
           attachment
           status
+          fieldCheckInAt
+          fieldCheckOutAt
+          inLog {
+            id
+            timestamp
+            image
+          }
+          outLog {
+            id
+            timestamp
+            image
+          }
+          attachments {
+            id
+            stage
+            file
+          }
           employee {
             id
             fullName
@@ -28,6 +45,10 @@ export const LIST_LEAVE_AT_WORK_HOUR = gql`
           leaveType {
             id
             name
+            needClockIn
+            needFieldVisit
+            needAttachment
+            needReason
           }
         }
       }
@@ -177,6 +198,73 @@ export const DELETE_LEAVE_AT_WORK_HOUR = gql`
   mutation DeleteLeaveAtWorkHour($id: Int!, $hard: Boolean!) {
     deleteLeaveAtWorkHour(id: $id, hard: $hard) {
       data
+    }
+  }
+`;
+
+// ── Tahapan pelaksanaan izin (setelah APPROVED) ──────────────────────────────
+// Urutan untuk izin keluar jam kerja: CHECK_OUT → FIELD_CHECK_IN →
+// FIELD_CHECK_OUT → CHECK_IN. Tahapan yang berlaku bergantung tipe cuti:
+// needClockIn ⇒ CHECK_OUT & CHECK_IN; needFieldVisit ⇒ FIELD_CHECK_IN & FIELD_CHECK_OUT.
+// Semua step pakai `input` (LeaveAtWorkHourStepInput): note, latitude, longitude,
+// image (Upload), attachments ([Upload]). `id` = id record izin.
+// Progres dibaca dari: outLog/inLog (clock) & fieldCheckInAt/fieldCheckOutAt (lapangan).
+const STEP_RESULT = `
+  data {
+    id
+    status
+    fieldCheckInAt
+    fieldCheckOutAt
+    inLog {
+      id
+      timestamp
+      image
+    }
+    outLog {
+      id
+      timestamp
+      image
+    }
+    attachments {
+      id
+      stage
+      file
+    }
+  }
+`;
+
+// CHECK_OUT: keluar kantor (clock-out) — tahap awal bila needClockIn.
+export const CHECK_OUT_LEAVE_AT_WORK_HOUR = gql`
+  mutation CheckOutLeaveAtWorkHour($id: Int!, $input: LeaveAtWorkHourStepInput) {
+    checkOutLeaveAtWorkHour(id: $id, input: $input) {
+      ${STEP_RESULT}
+    }
+  }
+`;
+
+// FIELD_CHECK_IN: tiba di lokasi lapangan (rekam GPS + lampiran).
+export const FIELD_CHECK_IN_LEAVE_AT_WORK_HOUR = gql`
+  mutation FieldCheckInLeaveAtWorkHour($id: Int!, $input: LeaveAtWorkHourStepInput) {
+    fieldCheckInLeaveAtWorkHour(id: $id, input: $input) {
+      ${STEP_RESULT}
+    }
+  }
+`;
+
+// FIELD_CHECK_OUT: selesai di lokasi lapangan (rekam GPS + lampiran).
+export const FIELD_CHECK_OUT_LEAVE_AT_WORK_HOUR = gql`
+  mutation FieldCheckOutLeaveAtWorkHour($id: Int!, $input: LeaveAtWorkHourStepInput) {
+    fieldCheckOutLeaveAtWorkHour(id: $id, input: $input) {
+      ${STEP_RESULT}
+    }
+  }
+`;
+
+// CHECK_IN: kembali masuk kantor (clock-in) — tahap akhir bila needClockIn.
+export const CHECK_IN_LEAVE_AT_WORK_HOUR = gql`
+  mutation CheckInLeaveAtWorkHour($id: Int!, $input: LeaveAtWorkHourStepInput) {
+    checkInLeaveAtWorkHour(id: $id, input: $input) {
+      ${STEP_RESULT}
     }
   }
 `;

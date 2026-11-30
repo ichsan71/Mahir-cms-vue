@@ -11,7 +11,7 @@ import { useQuery, useMutation } from "@vue/apollo-composable";
 import { GET_MY_PAYSLIPS } from "../graphql/payslip.queries";
 import { LOGIN } from "@/features/auth/graphql/auth.queries";
 import { useAuthStore } from "@/features/auth/stores/auth.store";
-import { usePayslipPrint } from "@/features/payslips/composables/usePayslipPrint";
+import PayslipPreviewModal from "@/features/payslips/components/PayslipPreviewModal.vue";
 import { categoryLabel, categoryBadgeClass } from "@/features/salaryComponentTypes/constants";
 import { formatDate } from "@/shared/utils/format";
 import { BanknotesIcon, ArrowPathIcon, LockClosedIcon, ArrowDownTrayIcon } from "@heroicons/vue/24/outline";
@@ -80,19 +80,16 @@ const { result, loading } = useQuery(
 );
 
 // Info karyawan (untuk kop slip cetak) — slip milik sendiri tidak membawa
-// `employee`, jadi diambil dari level getEmployee lalu digabung saat cetak.
+// `employee`, jadi diambil dari level getEmployee lalu diteruskan terpisah.
 const me = computed(() => result.value?.getEmployee?.data ?? {});
-const { print, printing } = usePayslipPrint();
-function onPrint(s) {
-  print({
-    ...s,
-    employee: {
-      fullName: me.value.fullName,
-      level: me.value.level,
-      units: me.value.units,
-      companies: me.value.companies,
-    },
-  });
+
+// Unduh lewat pratinjau: buka modal berisi lembar slip (logo tampil), lalu tombol
+// "Unduh PDF" di dalamnya mencetak ke PDF via dialog browser.
+const previewOpen = ref(false);
+const previewSlip = ref(null);
+function onDownload(s) {
+  previewSlip.value = s;
+  previewOpen.value = true;
 }
 
 const allSlips = computed(() => result.value?.getEmployee?.data?.payslips?.results ?? []);
@@ -285,10 +282,9 @@ function adjustmentNote(s) {
               </div>
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-lg border border-mahir-border px-3 py-1.5 text-[13px] font-semibold text-slate-600 hover:border-mahir-primary hover:text-mahir-primary disabled:opacity-50"
-                title="Unduh / cetak slip gaji"
-                :disabled="printing"
-                @click="onPrint(s)"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-mahir-border px-3 py-1.5 text-[13px] font-semibold text-slate-600 hover:border-mahir-primary hover:text-mahir-primary"
+                title="Pratinjau & unduh slip gaji (PDF)"
+                @click="onDownload(s)"
               >
                 <ArrowDownTrayIcon class="h-4 w-4" /> Unduh
               </button>
@@ -470,5 +466,11 @@ function adjustmentNote(s) {
       </div>
       </template>
     </div>
+
+    <PayslipPreviewModal
+      v-model:open="previewOpen"
+      :payslip="previewSlip"
+      :employee="me"
+    />
   </div>
 </template>

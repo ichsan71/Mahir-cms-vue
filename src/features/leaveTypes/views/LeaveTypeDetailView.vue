@@ -53,6 +53,17 @@ const attendanceStatusLabel = computed(() => {
   return v ? (ATTENDANCE_STATUS[v] ?? v) : "—";
 });
 
+// Satuan penggunaan cuti (hari / jam / keduanya).
+const USAGE = {
+  DAY: "Harian (dihitung per hari)",
+  HOUR: "Per jam (dihitung per jam)",
+  BOTH: "Hari & jam (keduanya)",
+};
+const usageLabel = computed(() => {
+  const v = leaveType.value?.usage;
+  return v ? (USAGE[v] ?? v) : "—";
+});
+
 // Ringkasan alur persetujuan (needApproval + useParentApproval).
 const approvalInfo = computed(() => {
   const t = leaveType.value;
@@ -73,6 +84,7 @@ const flags = computed(() => {
     { label: "Perlu lampiran", on: t.needAttachment },
     { label: "Perlu persetujuan", on: t.needApproval },
     { label: "Wajib absen (clock-in)", on: t.needClockIn },
+    { label: "Wajib kunjungan lapangan", on: t.needFieldVisit },
     { label: "Aktif", on: t.isActive },
   ];
 });
@@ -215,17 +227,22 @@ function goBack() {
           </p>
         </div>
 
-        <!-- Status kehadiran -->
+        <!-- Status kehadiran & satuan -->
         <div class="rounded-2xl border border-mahir-border bg-white p-6 shadow-sm">
           <div class="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
             <TagIcon class="h-4 w-4 text-mahir-primary" />
-            <h2 class="font-display text-[15px] font-bold text-slate-900">Status Kehadiran</h2>
+            <h2 class="font-display text-[15px] font-bold text-slate-900">Status Kehadiran & Satuan</h2>
           </div>
-          <p class="text-sm text-slate-700">
-            Dicatat sebagai
-            <span class="font-semibold text-slate-900">{{ attendanceStatusLabel }}</span>
-            pada data kehadiran karyawan.
-          </p>
+          <dl class="space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-sm text-slate-500">Dicatat sebagai</dt>
+              <dd class="text-sm font-semibold text-slate-900">{{ attendanceStatusLabel }}</dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-sm text-slate-500">Satuan penggunaan</dt>
+              <dd class="text-sm font-semibold text-slate-900">{{ usageLabel }}</dd>
+            </div>
+          </dl>
         </div>
       </div>
     </div>

@@ -27,7 +27,12 @@ const auth = useAuthStore();
 
 const isEdit = computed(() => !!props.leave?.id);
 
-const { options: leaveTypeOptions, loading: leaveTypeLoading, setSearch: setLeaveTypeSearch } = useLeaveTypeSearch();
+// Modal Izin di Jam Kerja: hanya tampilkan tipe ber-flag "izin di jam kerja"
+// — penandanya `needFieldVisit` true (kebalikan dari modal cuti biasa).
+const { options: leaveTypeOptions, loading: leaveTypeLoading, setSearch: setLeaveTypeSearch } = useLeaveTypeSearch({
+  pageSize: 50,
+  filter: (t) => !!t.needFieldVisit,
+});
 const leaveTypeSelected = ref(null);
 
 const blank = () => ({
@@ -179,14 +184,7 @@ const labelCls = "mb-1 block text-sm font-medium text-slate-700";
 
       <div class="md:col-span-2">
         <label :class="labelCls">Tanggal *</label>
-        <VueDatePicker
-          v-model="form.date"
-          model-type="yyyy-MM-dd"
-          format="dd MMM yyyy"
-          :enable-time-picker="false"
-          auto-apply
-          placeholder="Pilih tanggal"
-        />
+        <input v-model="form.date" type="date" :class="fieldCls" />
         <p v-if="errors.date" class="mt-1 text-xs text-rose-500">{{ errors.date }}</p>
       </div>
 

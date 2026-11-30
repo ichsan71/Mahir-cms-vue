@@ -89,12 +89,18 @@ export const GET_PAYSLIP = gql`
         }
         employee {
           id
+          code
           fullName
+          roleName
           units {
             id
             name
           }
           level {
+            id
+            name
+          }
+          branch {
             id
             name
           }
@@ -104,6 +110,29 @@ export const GET_PAYSLIP = gql`
             legalName
             npwp
             logo
+            email
+            phone
+            website
+          }
+          taxInfo {
+            ptkpStatus
+          }
+          bankAccounts {
+            results {
+              bankName
+              accountNumber
+              isPrimary
+            }
+          }
+          salaries {
+            results {
+              components {
+                componentType {
+                  id
+                  name
+                }
+              }
+            }
           }
         }
         deduction {

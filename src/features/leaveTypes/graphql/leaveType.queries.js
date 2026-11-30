@@ -15,6 +15,10 @@ export const LIST_LEAVE_TYPE = gql`
         results {
           id
           name
+          needClockIn
+          needFieldVisit
+          attendanceStatus
+          usage
           rules {
             id
             daysPerYear
@@ -47,9 +51,11 @@ export const GET_LEAVE_TYPE = gql`
         needAttachment
         needApproval
         needClockIn
+        needFieldVisit
         isActive
         useParentApproval
         attendanceStatus
+        usage
       }
     }
   }
@@ -57,7 +63,9 @@ export const GET_LEAVE_TYPE = gql`
 
 // Tambah tipe cuti. `input` (LeaveTypeInput): name, description,
 // paidSalaryComponentIds (list id komponen gaji yang tetap dibayar saat cuti),
-// needReason, needAttachment, needApproval, isActive, useParentApproval.
+// needReason, needAttachment, needApproval, needClockIn, needFieldVisit,
+// isActive, useParentApproval, attendanceStatus (ON_LEAVE/SICK/PERMISSION),
+// usage (DAY/HOUR/BOTH).
 export const CREATE_LEAVE_TYPE = gql`
   mutation CreateLeaveType($input: LeaveTypeInput!) {
     createLeaveType(input: $input) {

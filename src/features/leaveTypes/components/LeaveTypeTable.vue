@@ -1,5 +1,5 @@
 <script setup>
-import { TagIcon, EyeIcon, PencilIcon, TrashIcon } from "@heroicons/vue/24/outline";
+import { TagIcon, EyeIcon, PencilIcon, TrashIcon, MapPinIcon } from "@heroicons/vue/24/outline";
 import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { PERM } from "../permissions";
 
@@ -15,6 +15,19 @@ const auth = useAuthStore();
 function ruleCount(type) {
   return (type?.rules ?? []).length;
 }
+
+// Label terbaca untuk enum attendanceStatus & usage.
+const ATTENDANCE_STATUS_LABEL = { ON_LEAVE: "Cuti", SICK: "Sakit", PERMISSION: "Izin" };
+const USAGE_LABEL = { DAY: "Harian", HOUR: "Per Jam", BOTH: "Hari & Jam" };
+
+function attendanceLabel(type) {
+  const v = type?.attendanceStatus;
+  return v ? (ATTENDANCE_STATUS_LABEL[v] ?? v) : "—";
+}
+function usageLabel(type) {
+  const v = type?.usage;
+  return v ? (USAGE_LABEL[v] ?? v) : "—";
+}
 </script>
 
 <template>
@@ -23,16 +36,18 @@ function ruleCount(type) {
       <thead>
         <tr class="border-b border-mahir-border text-xs uppercase tracking-wide text-slate-400">
           <th class="px-4 py-3 font-semibold">Tipe Cuti</th>
+          <th class="px-4 py-3 font-semibold">Satuan</th>
+          <th class="px-4 py-3 font-semibold">Status Kehadiran</th>
           <th class="px-4 py-3 font-semibold">Aturan Terkait</th>
           <th class="px-4 py-3 text-center font-semibold">Aksi</th>
         </tr>
       </thead>
       <tbody>
         <tr v-if="loading && !leaveTypes.length">
-          <td colspan="3" class="px-4 py-8 text-center text-slate-400">Memuat data…</td>
+          <td colspan="5" class="px-4 py-8 text-center text-slate-400">Memuat data…</td>
         </tr>
         <tr v-else-if="!leaveTypes.length">
-          <td colspan="3" class="px-4 py-8 text-center text-slate-400">
+          <td colspan="5" class="px-4 py-8 text-center text-slate-400">
             Tidak ada tipe cuti yang cocok.
           </td>
         </tr>
@@ -48,9 +63,24 @@ function ruleCount(type) {
               >
                 <TagIcon class="h-5 w-5" />
               </span>
-              <div class="text-[13.5px] font-semibold text-slate-800">{{ type.name }}</div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[13.5px] font-semibold text-slate-800">{{ type.name }}</span>
+                <span
+                  v-if="type.needFieldVisit"
+                  class="inline-flex items-center gap-1 rounded-full bg-mahir-primary-soft px-2 py-0.5 text-[11px] font-semibold text-mahir-primary"
+                >
+                  <MapPinIcon class="h-3 w-3" />
+                  Kunjungan Lapangan
+                </span>
+              </div>
             </div>
           </td>
+          <td class="px-4 py-3">
+            <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[12px] font-medium text-slate-600">
+              {{ usageLabel(type) }}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-slate-600">{{ attendanceLabel(type) }}</td>
           <td class="px-4 py-3 text-slate-600">
             <span class="font-semibold text-slate-800">{{ ruleCount(type) }}</span> aturan
           </td>

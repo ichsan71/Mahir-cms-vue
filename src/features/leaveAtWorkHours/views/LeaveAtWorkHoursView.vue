@@ -7,11 +7,17 @@ import { ref, computed } from "vue";
 import { useLeaveAtWorkHours } from "../composables/useLeaveAtWorkHours";
 import { useLeaveAtWorkHourApprovals } from "../composables/useLeaveAtWorkHourApprovals";
 import { useLeaveAtWorkHourForm } from "../composables/useLeaveAtWorkHourForm";
+import {
+  useLeaveAtWorkHourSteps,
+  stepsProgress,
+  nextStep,
+} from "../composables/useLeaveAtWorkHourSteps";
 import LeaveAtWorkHourFormModal from "../components/LeaveAtWorkHourFormModal.vue";
+import LeaveAtWorkHourStepModal from "../components/LeaveAtWorkHourStepModal.vue";
 import ConfirmDialog from "@/shared/components/ConfirmDialog.vue";
 import StatusBadge from "@/shared/components/StatusBadge.vue";
 import { useAuthStore } from "@/features/auth/stores/auth.store";
-import { formatDate } from "@/shared/utils/format";
+import { formatDate, formatTime } from "@/shared/utils/format";
 import { PERM } from "../permissions";
 import {
   PlusIcon,
@@ -24,6 +30,8 @@ import {
   UserCircleIcon,
   ClockIcon,
   CalendarDaysIcon,
+  MapPinIcon,
+  PhotoIcon,
 } from "@heroicons/vue/24/outline";
 
 const auth = useAuthStore();
@@ -51,6 +59,7 @@ const {
 } = useLeaveAtWorkHourApprovals();
 
 const { createLeave, editLeave, submit, approve, reject, remove, loading: saving } = useLeaveAtWorkHourForm();
+const { runStep, loading: steppingSaving } = useLeaveAtWorkHourSteps();
 
 const canCreate = computed(() => auth.can(PERM.CREATE));
 const canEdit = computed(() => auth.can(PERM.EDIT));
@@ -114,6 +123,14 @@ function accent(s) {
 // Jam izin "HH:mm:ss" → "HH:mm".
 function fmtTime(t) {
   return t ? String(t).slice(0, 5) : null;
+}
+
+// Baris persetujuan masih bisa ditindak hanya jika baris approval-nya PENDING
+// DAN izinnya sendiri juga masih PENDING. Backend tidak menutup baris approval
+// ketika izin dibatalkan (CANCELLED) atau sudah final, sehingga tugas usang tetap
+// muncul di inbox — guard ini menyembunyikan tombol Setujui/Tolak untuk kasus itu.
+function isApprovalActionable(row) {
+  return row?.status === "PENDING" && row?.leaveAtWorkHour?.status === "PENDING";
 }
 
 const STATUS_FILTERS = [
@@ -207,6 +224,57 @@ async function handleConfirm() {
     refetchApprovals();
   }
 }
+
+// ── Tahapan pelaksanaan (CHECK_OUT → FIELD_CHECK_IN → FIELD_CHECK_OUT → CHECK_IN) ──
+const stepModalOpen = ref(false);
+const stepLeave = ref(null); // izin yang sedang dijalani tahapannya
+const stepStage = ref(null); // tahap aktif saat modal dibuka
+
+// Progres tahap untuk kartu Pengajuan (list badge per tahap).
+function progressOf(row) {
+  return stepsProgress(row);
+}
+// Tahap berikutnya yang bisa dijalankan (null = belum APPROVED / sudah tuntas).
+function activeStage(row) {
+  return nextStep(row);
+}
+function activeStepLabel(row) {
+  return progressOf(row).find((s) => s.active)?.label ?? "";
+}
+
+function openStep(row) {
+  const stage = nextStep(row);
+  if (!stage) return;
+  stepLeave.value = row;
+  stepStage.value = stage;
+  stepModalOpen.value = true;
+}
+
+// Pratinjau gambar bukti tahap (lightbox sederhana).
+const previewOpen = ref(false);
+const previewImages = ref([]);
+function openPreview(urls) {
+  if (!urls?.length) return;
+  previewImages.value = urls;
+  previewOpen.value = true;
+}
+
+async function handleStepSubmit(payload) {
+  if (!stepLeave.value) return;
+  const updated = await runStep(payload.stage, stepLeave.value.id, {
+    latitude: payload.latitude,
+    longitude: payload.longitude,
+    image: payload.image,
+    attachments: payload.attachments,
+    note: payload.note,
+  });
+  if (updated) {
+    stepModalOpen.value = false;
+    stepLeave.value = null;
+    stepStage.value = null;
+    refetchMine();
+  }
+}
 </script>
 
 <template>
@@ -264,16 +332,20 @@ async function handleConfirm() {
             <!-- Aksen status -->
             <span class="w-1 flex-shrink-0 rounded-full" :class="accent(row.status)"></span>
 
-            <!-- Ikon -->
-            <span class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-mahir-primary-soft text-mahir-primary">
-              <CalendarDaysIcon class="h-5 w-5" />
-            </span>
+            <!-- Konten: di mobile menumpuk (info lalu aksi), di sm+ sejajar -->
+            <div class="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:gap-3.5">
+              <!-- Ikon + info -->
+              <div class="flex min-w-0 flex-1 gap-3.5">
+                <!-- Ikon -->
+                <span class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-mahir-primary-soft text-mahir-primary">
+                  <CalendarDaysIcon class="h-5 w-5" />
+                </span>
 
-            <!-- Info utama -->
-            <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-[14px] font-semibold text-slate-800">{{ row.leaveType?.name || "—" }}</span>
-              </div>
+                <!-- Info utama -->
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[14px] font-semibold text-slate-800">{{ row.leaveType?.name || "—" }}</span>
+                  </div>
               <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-slate-500">
                 <span class="inline-flex items-center gap-1">
                   <CalendarDaysIcon class="h-3.5 w-3.5 text-slate-400" />
@@ -321,11 +393,152 @@ async function handleConfirm() {
                   </span>
                 </div>
               </div>
-            </div>
 
-            <!-- Kanan: status + lampiran + aksi -->
-            <div class="flex flex-shrink-0 flex-col items-end gap-2">
-              <StatusBadge :status="badgeKey(row.status)" />
+              <!-- Stepper pelaksanaan (resi) — CHECK_OUT → FIELD_CHECK_IN → FIELD_CHECK_OUT → CHECK_IN -->
+              <div v-if="progressOf(row).length" class="mt-2.5 rounded-xl border border-mahir-border bg-slate-50/60 p-3">
+                <div class="mb-2 flex items-center justify-between">
+                  <span class="text-[11.5px] font-semibold uppercase tracking-wide text-mahir-muted">Pelaksanaan Izin</span>
+                  <span
+                    v-if="row.status === 'APPROVED' && !activeStage(row)"
+                    class="inline-flex items-center gap-1 rounded-full bg-mahir-success-soft px-2 py-0.5 text-[11px] font-semibold text-mahir-success"
+                  >
+                    <CheckIcon class="h-3 w-3" /> Tuntas
+                  </span>
+                  <span
+                    v-else-if="row.status !== 'APPROVED'"
+                    class="text-[11px] font-medium text-mahir-muted"
+                  >
+                    Aktif setelah disetujui
+                  </span>
+                </div>
+
+                <!-- MOBILE: stepper vertikal (ke bawah) -->
+                <ol class="sm:hidden">
+                  <li v-for="(s, i) in progressOf(row)" :key="s.stage" class="flex gap-2.5">
+                    <!-- Rel + titik -->
+                    <div class="flex flex-col items-center">
+                      <span
+                        class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-white"
+                        :class="
+                          s.done
+                            ? 'bg-mahir-success'
+                            : s.active
+                              ? 'bg-mahir-primary ring-4 ring-mahir-primary/15'
+                              : 'border border-slate-300 bg-white'
+                        "
+                      >
+                        <CheckIcon v-if="s.done" class="h-3 w-3" />
+                        <span v-else class="h-1.5 w-1.5 rounded-full" :class="s.active ? 'bg-white' : 'bg-slate-300'"></span>
+                      </span>
+                      <span
+                        v-if="i < progressOf(row).length - 1"
+                        class="my-0.5 w-px flex-1"
+                        :class="s.done ? 'bg-mahir-success/40' : 'bg-slate-200'"
+                      ></span>
+                    </div>
+
+                    <!-- Konten -->
+                    <div class="min-w-0 flex-1 pb-3">
+                      <div class="flex flex-wrap items-center gap-x-2">
+                        <span
+                          class="text-[13px] font-semibold"
+                          :class="s.done ? 'text-slate-800' : s.active ? 'text-mahir-primary' : 'text-slate-400'"
+                        >
+                          {{ s.label }}
+                        </span>
+                        <span class="text-[11.5px] text-slate-400">{{ s.desc }}</span>
+                      </div>
+                      <p v-if="s.done" class="mt-0.5 inline-flex items-center gap-1 text-[12px] text-slate-500">
+                        <ClockIcon class="h-3.5 w-3.5 text-slate-400" />
+                        <template v-if="s.at">{{ formatDate(s.at) }} · {{ formatTime(s.at) }}</template>
+                        <template v-else>Selesai</template>
+                      </p>
+                      <p v-else-if="s.active" class="mt-0.5 text-[12px] font-medium text-mahir-primary">Giliran kini</p>
+                      <p v-else class="mt-0.5 text-[12px] text-slate-400">Menunggu tahap sebelumnya</p>
+                      <button
+                        v-if="s.proofs.length"
+                        type="button"
+                        class="mt-1 inline-flex items-center gap-1 rounded-md bg-mahir-primary-soft px-2 py-0.5 text-[11.5px] font-semibold text-mahir-primary hover:bg-mahir-primary-soft/80"
+                        @click="openPreview(s.proofs)"
+                      >
+                        <PhotoIcon class="h-3.5 w-3.5" /> Bukti<span v-if="s.proofs.length > 1"> ({{ s.proofs.length }})</span>
+                      </button>
+                    </div>
+                  </li>
+                </ol>
+
+                <!-- DESKTOP: stepper horizontal (ke samping) -->
+                <ol class="hidden items-start sm:flex">
+                  <li
+                    v-for="(s, i) in progressOf(row)"
+                    :key="s.stage"
+                    class="relative flex flex-1 flex-col items-center px-1 text-center"
+                  >
+                    <!-- Garis penghubung ke tahap sebelumnya -->
+                    <span
+                      v-if="i > 0"
+                      class="absolute right-1/2 top-2.5 h-0.5 w-full -translate-y-1/2"
+                      :class="progressOf(row)[i - 1]?.done ? 'bg-mahir-success/40' : 'bg-slate-200'"
+                    ></span>
+
+                    <!-- Titik -->
+                    <span
+                      class="relative z-10 flex h-5 w-5 items-center justify-center rounded-full text-white"
+                      :class="
+                        s.done
+                          ? 'bg-mahir-success'
+                          : s.active
+                            ? 'bg-mahir-primary ring-4 ring-mahir-primary/15'
+                            : 'border border-slate-300 bg-white'
+                      "
+                    >
+                      <CheckIcon v-if="s.done" class="h-3 w-3" />
+                      <span v-else class="h-1.5 w-1.5 rounded-full" :class="s.active ? 'bg-white' : 'bg-slate-300'"></span>
+                    </span>
+
+                    <!-- Label -->
+                    <span
+                      class="mt-1.5 text-[12px] font-semibold leading-tight"
+                      :class="s.done ? 'text-slate-800' : s.active ? 'text-mahir-primary' : 'text-slate-400'"
+                    >
+                      {{ s.label }}
+                    </span>
+
+                    <!-- Selesai → tanggal & jam (resi) -->
+                    <span v-if="s.done && s.at" class="mt-0.5 text-[10.5px] leading-tight text-slate-500">
+                      {{ formatDate(s.at) }}<br />{{ formatTime(s.at) }}
+                    </span>
+                    <span v-else-if="s.done" class="mt-0.5 text-[10.5px] text-slate-400">Selesai</span>
+                    <span v-else-if="s.active" class="mt-0.5 text-[10.5px] font-medium text-mahir-primary">Giliran kini</span>
+                    <span v-else class="mt-0.5 text-[10.5px] text-slate-300">Menunggu</span>
+                    <button
+                      v-if="s.proofs.length"
+                      type="button"
+                      class="mt-1 inline-flex items-center gap-1 rounded-md bg-mahir-primary-soft px-2 py-0.5 text-[10.5px] font-semibold text-mahir-primary hover:bg-mahir-primary-soft/80"
+                      @click="openPreview(s.proofs)"
+                    >
+                      <PhotoIcon class="h-3 w-3" /> Bukti<span v-if="s.proofs.length > 1"> ({{ s.proofs.length }})</span>
+                    </button>
+                  </li>
+                </ol>
+
+                <!-- Tombol jalankan tahap aktif -->
+                <div v-if="activeStage(row)" class="mt-2.5 flex justify-center">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-lg bg-mahir-primary px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-mahir-primary/90"
+                    @click="openStep(row)"
+                  >
+                    <MapPinIcon class="h-3.5 w-3.5" /> Jalankan {{ activeStepLabel(row) }}
+                  </button>
+                </div>
+                </div>
+                </div>
+              </div>
+
+              <!-- Kanan: status + lampiran + aksi (mobile: baris di bawah info) -->
+              <div class="flex flex-wrap items-center gap-2 sm:flex-shrink-0 sm:flex-col sm:items-end">
+                <StatusBadge :status="badgeKey(row.status)" />
               <a
                 v-if="row.attachment"
                 :href="row.attachment"
@@ -367,6 +580,7 @@ async function handleConfirm() {
                 >
                   <PaperAirplaneIcon class="h-3.5 w-3.5" /> Kirim
                 </button>
+                </div>
               </div>
             </div>
           </div>
@@ -477,7 +691,7 @@ async function handleConfirm() {
             <div class="flex flex-shrink-0 flex-col items-end gap-2">
               <StatusBadge :status="badgeKey(row.status)" />
               <div
-                v-if="row.status === 'PENDING' && (canApprove || canReject)"
+                v-if="isApprovalActionable(row) && (canApprove || canReject)"
                 class="flex items-center gap-1.5"
               >
                 <button
@@ -528,4 +742,59 @@ async function handleConfirm() {
     :loading="saving"
     @confirm="handleConfirm"
   />
+
+  <!-- Modal tahapan pelaksanaan (GPS + lampiran + catatan) -->
+  <LeaveAtWorkHourStepModal
+    v-model:open="stepModalOpen"
+    :stage="stepStage"
+    :leave="stepLeave"
+    :saving="steppingSaving"
+    @submit="handleStepSubmit"
+  />
+
+  <!-- Lightbox pratinjau gambar bukti tahap -->
+  <Teleport to="body">
+    <Transition name="fade">
+      <div
+        v-if="previewOpen"
+        class="fixed inset-0 z-[1060] flex items-center justify-center bg-slate-900/70 p-4"
+        @click.self="previewOpen = false"
+      >
+        <div class="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
+          <div class="flex items-center justify-between border-b border-mahir-border px-5 py-3">
+            <h5 class="text-sm font-bold text-slate-900">Bukti Tahapan</h5>
+            <button
+              class="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100"
+              @click="previewOpen = false"
+            >
+              <XMarkIcon class="h-5 w-5" />
+            </button>
+          </div>
+          <div class="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4">
+            <a
+              v-for="(url, i) in previewImages"
+              :key="i"
+              :href="url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="block overflow-hidden rounded-xl border border-mahir-border bg-white"
+            >
+              <img :src="url" alt="Bukti tahapan" class="mx-auto max-h-[70vh] w-full object-contain" />
+            </a>
+          </div>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
+
+<style scoped>
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.18s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+</style>

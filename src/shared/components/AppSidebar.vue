@@ -52,6 +52,7 @@ const navItems = [
       { to: "/pengaturan-cuti", icon: DocumentTextIcon, label: "Pengaturan Cuti", permissions: ["listLeaveRule", "listLeaveType", "listLeaveMandatoryApprover"] },
       { to: "/tipe-kepegawaian", icon: IdentificationIcon, label: "Tipe Karyawan", permissions: ["listEmploymentType"] },
       { to: "/shift", icon: ClockIcon, label: "Shift & Pola Kerja", permissions: ["listShift", "listWorkPattern"] },
+      { to: "/kalender-tahunan", icon: CalendarDaysIcon, label: "Kalender Tahunan", permissions: ["listHoliday"] },
       { to: "/komponen-penggajian", icon: BanknotesIcon, label: "Komponen Penggajian", permissions: ["listSalaryComponentType"] },
       { to: "/approver-penggajian", icon: ShieldCheckIcon, label: "Approver Penggajian", permissions: ["listPayrollMandatoryApprover"] },
       { to: "/karyawan", icon: IdentificationIcon, label: "Karyawan", permissions: ["listEmployee"] },

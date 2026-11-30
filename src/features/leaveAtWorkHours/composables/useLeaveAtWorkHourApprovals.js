@@ -31,6 +31,10 @@ export function useLeaveAtWorkHourApprovals() {
   );
 
   const data = computed(() => result.value?.listLeaveAtWorkHourApproval?.data ?? null);
+  // Catatan: tugas yang izinnya sudah dibatalkan pembuat (CANCELLED) tetap
+  // ditampilkan — menyaringnya di sisi klien membuat pagination (count dari
+  // server) tak sinkron & bisa menghasilkan halaman kosong. Tombol Setujui/Tolak
+  // untuk kasus ini sudah dimatikan di view (isApprovalActionable).
   const items = computed(() => data.value?.results ?? []);
   const pagination = computed(() => {
     const count = data.value?.count ?? 0;

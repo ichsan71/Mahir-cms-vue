@@ -1,13 +1,14 @@
 <script setup>
 // Form ajukan cuti — kontrak LeaveInput. Hanya mode tambah (createLeave).
 // Status selalu "DRAFT" (tidak dipilih user); karyawan = akun login (read-only).
-import { ref, watch } from "vue";
+import { ref, computed, watch } from "vue";
 import BaseModal from "@/shared/components/BaseModal.vue";
 import SearchableSelect from "@/shared/components/SearchableSelect.vue";
-import { VueDatePicker } from "@vuepic/vue-datepicker";
-import "@vuepic/vue-datepicker/dist/main.css";
+import LeaveDateRangeCalendar from "./LeaveDateRangeCalendar.vue";
+import { useWorkCalendar } from "../composables/useWorkCalendar";
 import { useLeaveTypeSearch } from "@/features/leaveTypes/composables/useLeaveTypeSearch";
 import { useAuthStore } from "@/features/auth/stores/auth.store";
+import { formatDate } from "@/shared/utils/format";
 import { validateFile, ATTACHMENT_MIME, ATTACHMENT_ACCEPT, ATTACHMENT_HINT, MB } from "@/shared/utils/validateUpload";
 
 const props = defineProps({
@@ -20,14 +21,20 @@ const emit = defineEmits(["update:open", "save"]);
 const auth = useAuthStore();
 
 // Selector tipe cuti.
-const { options: leaveTypeOptions, loading: leaveTypeLoading, setSearch: setLeaveTypeSearch } = useLeaveTypeSearch();
+// Modal cuti biasa: sembunyikan tipe "izin di jam kerja" — penandanya
+// `needFieldVisit` true (needClockIn tidak dipakai sbg pembeda karena bernilai
+// true di hampir semua tipe). Tipe ber-needFieldVisit dipakai di menu Izin di
+// Jam Kerja, bukan di sini.
+const { options: leaveTypeOptions, loading: leaveTypeLoading, setSearch: setLeaveTypeSearch } = useLeaveTypeSearch({
+  pageSize: 50,
+  filter: (t) => !t.needFieldVisit,
+});
 const leaveTypeSelected = ref(null);
 
 const blank = () => ({
   leaveTypeId: "",
   startDate: "",
   endDate: "",
-  totalDays: "",
   reason: "",
 });
 
@@ -38,23 +45,70 @@ const fileInput = ref(null);
 // Pesan galat per field (validasi klien — SearchableSelect/datepicker bukan input native).
 const errors = ref({});
 
+// Tipe cuti terpilih (objek, utk baca `rules`). SearchableSelect hanya mengirim
+// id, jadi dicari dari daftar opsi; disimpan agar bertahan walau daftar berubah.
+const selectedType = ref(null);
+watch(
+  [() => form.value.leaveTypeId, leaveTypeOptions],
+  ([id, opts]) => {
+    if (!id) {
+      selectedType.value = null;
+      return;
+    }
+    const found = (opts || []).find((t) => String(t.id) === String(id));
+    if (found) selectedType.value = found;
+  },
+  { immediate: true },
+);
+
+// Aturan cuti mengizinkan setengah hari bila ADA rule dgn allowHalfDay true →
+// tiap hari dihitung 0,5 (otomatis, tanpa pilihan manual).
+const allowHalfDay = computed(() => (selectedType.value?.rules ?? []).some((r) => r.allowHalfDay));
+
 function fillForm() {
   form.value = blank();
   attachment.value = null;
   attachmentError.value = "";
   if (fileInput.value) fileInput.value.value = "";
   leaveTypeSelected.value = null;
+  selectedType.value = null;
   errors.value = {};
 }
 
 watch(() => props.open, (open) => open && fillForm());
 
-// Total hari (inklusif) otomatis dari rentang tanggal; tetap bisa diubah manual.
-watch([() => form.value.startDate, () => form.value.endDate], ([s, e]) => {
-  if (!s || !e) return;
-  const ms = new Date(e) - new Date(s);
-  if (!Number.isNaN(ms) && ms >= 0) form.value.totalDays = Math.floor(ms / 86400000) + 1;
+// --- Kalender berbasis pola kerja ---
+// Rentang bulan yang tampil di kalender (dari event view-change) — dipakai untuk
+// menentukan rentang data hari libur yang perlu dimuat.
+const viewRange = ref({ start: "", end: "" });
+function onViewChange(r) {
+  viewRange.value = r || { start: "", end: "" };
+}
+
+// Rentang data libur = gabungan bulan yang tampil + rentang tanggal terpilih
+// (kunci "YYYY-MM-DD" bisa dibandingkan secara leksikografis).
+const holidayRange = computed(() => {
+  const starts = [viewRange.value.start, form.value.startDate].filter(Boolean).sort();
+  const ends = [viewRange.value.end, form.value.endDate, form.value.startDate].filter(Boolean).sort();
+  if (!starts.length || !ends.length) return { start: "", end: "" };
+  return { start: starts[0], end: ends[ends.length - 1] };
 });
+
+const { isWorkingDay, isHoliday, holidayOn, countWorkingDays, hasWorkPattern, loading: calLoading } =
+  useWorkCalendar(holidayRange, computed(() => props.open));
+
+// Total hari = jumlah HARI KERJA dalam rentang (akhir pekan menurut pola kerja &
+// hari libur/tanggal merah tidak dihitung). Bila tipe cuti mengizinkan setengah
+// hari, tiap hari kerja dihitung 0,5. Reaktif thd data pola kerja & libur yang
+// dibaca di dalam countWorkingDays.
+const totalDays = computed(() => {
+  if (!form.value.startDate) return 0;
+  const n = countWorkingDays(form.value.startDate, form.value.endDate || form.value.startDate);
+  return allowHalfDay.value ? n * 0.5 : n;
+});
+
+// Tampilan tanggal terpilih (kosong → placeholder).
+const fmt = (d) => (d ? formatDate(d) : "");
 
 function onFileChange(e) {
   attachmentError.value = "";
@@ -82,8 +136,8 @@ function validate() {
   if (f.startDate && f.endDate && new Date(f.endDate) < new Date(f.startDate)) {
     next.endDate = "Tanggal selesai tidak boleh sebelum tanggal mulai.";
   }
-  if (f.totalDays !== "" && Number(f.totalDays) <= 0) {
-    next.totalDays = "Total hari harus lebih dari 0.";
+  if (f.startDate && !next.endDate && totalDays.value <= 0) {
+    next.totalDays = "Rentang yang dipilih tidak memuat hari kerja (hanya akhir pekan/libur).";
   }
   errors.value = next;
   return Object.keys(next).length === 0;
@@ -100,7 +154,7 @@ function onSubmit(send) {
     leaveTypeId: f.leaveTypeId || null,
     startDate: f.startDate || null,
     endDate: f.endDate || null,
-    totalDays: f.totalDays === "" ? null : Number(f.totalDays),
+    totalDays: totalDays.value > 0 ? totalDays.value : null,
     reason: f.reason?.trim() || null,
     // Status selalu draft saat pengajuan dibuat; pengiriman lewat submit terpisah.
     status: "DRAFT",
@@ -148,35 +202,43 @@ const labelCls = "mb-1 block text-sm font-medium text-slate-700";
         <p v-if="errors.leaveTypeId" class="mt-1 text-xs text-rose-500">{{ errors.leaveTypeId }}</p>
       </div>
 
-      <div>
-        <label :class="labelCls">Tanggal Mulai *</label>
-        <VueDatePicker
-          v-model="form.startDate"
-          model-type="yyyy-MM-dd"
-          format="dd MMM yyyy"
-          :enable-time-picker="false"
-          auto-apply
-          placeholder="Pilih tanggal"
+      <!-- Pemilih rentang tanggal berbasis pola kerja -->
+      <div class="md:col-span-2">
+        <label :class="labelCls">Rentang Tanggal Cuti *</label>
+        <LeaveDateRangeCalendar
+          :start="form.startDate"
+          :end="form.endDate"
+          :is-working-day="isWorkingDay"
+          :is-holiday="isHoliday"
+          :holiday-on="holidayOn"
+          :loading="calLoading"
+          @update:start="form.startDate = $event"
+          @update:end="form.endDate = $event"
+          @view-change="onViewChange"
         />
+        <p class="mt-1.5 text-xs text-slate-400">
+          Klik tanggal mulai lalu tanggal selesai. Akhir pekan & hari libur tidak dihitung sebagai hari cuti.
+          <span v-if="!hasWorkPattern && !calLoading">(Pola kerja belum diatur — memakai Senin–Jumat.)</span>
+        </p>
         <p v-if="errors.startDate" class="mt-1 text-xs text-rose-500">{{ errors.startDate }}</p>
+        <p v-else-if="errors.endDate" class="mt-1 text-xs text-rose-500">{{ errors.endDate }}</p>
+      </div>
+
+      <div>
+        <label :class="labelCls">Tanggal Mulai</label>
+        <input :value="fmt(form.startDate)" type="text" readonly :class="readonlyCls" placeholder="Pilih di kalender" />
       </div>
       <div>
-        <label :class="labelCls">Tanggal Selesai *</label>
-        <VueDatePicker
-          v-model="form.endDate"
-          model-type="yyyy-MM-dd"
-          format="dd MMM yyyy"
-          :enable-time-picker="false"
-          :min-date="form.startDate || undefined"
-          auto-apply
-          placeholder="Pilih tanggal"
-        />
-        <p v-if="errors.endDate" class="mt-1 text-xs text-rose-500">{{ errors.endDate }}</p>
+        <label :class="labelCls">Tanggal Selesai</label>
+        <input :value="fmt(form.endDate)" type="text" readonly :class="readonlyCls" placeholder="Pilih di kalender" />
       </div>
 
       <div class="md:col-span-2">
-        <label :class="labelCls">Total Hari</label>
-        <input v-model="form.totalDays" type="number" min="0" :class="fieldCls" placeholder="Otomatis dari tanggal" />
+        <label :class="labelCls">Total Hari (hari kerja)</label>
+        <input :value="totalDays" type="text" readonly :class="readonlyCls" placeholder="Otomatis dari kalender" />
+        <p v-if="allowHalfDay" class="mt-1 text-xs text-slate-400">
+          Tipe cuti ini dihitung setengah hari (0,5 per hari kerja).
+        </p>
         <p v-if="errors.totalDays" class="mt-1 text-xs text-rose-500">{{ errors.totalDays }}</p>
       </div>
 
@@ -200,18 +262,4 @@ const labelCls = "mb-1 block text-sm font-medium text-slate-700";
     </div>
   </BaseModal>
 </template>
-
-<style>
-/* Selaraskan VueDatePicker dengan tema Mahir (radius & warna primary). */
-:root {
-  --dp-border-radius: 0.5rem;
-  --dp-primary-color: #243b8f;
-  --dp-font-size: 0.875rem;
-}
-.dp__input {
-  padding-top: 0.5rem;
-  padding-bottom: 0.5rem;
-  border-color: var(--mahir-border, #e2e8f0);
-}
-</style>
 

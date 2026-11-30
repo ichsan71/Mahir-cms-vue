@@ -27,10 +27,27 @@ const subordinates = computed(() => auth.subordinates);
 // "Semua" (teamMemberId kosong) → list dikelompokkan per karyawan; satu anggota → list datar.
 const isGrouped = computed(() => props.scope === "team" && !teamMemberId.value);
 
+// Rentang bulan berjalan dalam format "YYYY-MM-DD" (waktu lokal, cocok untuk <input type="date">).
+function currentMonthRange() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const pad = (n) => String(n).padStart(2, "0");
+  const first = `${y}-${pad(m + 1)}-01`;
+  const last = `${y}-${pad(m + 1)}-${pad(new Date(y, m + 1, 0).getDate())}`;
+  return { first, last };
+}
+
 // Panel dipasang (mis. pindah tab): mulai dari halaman 1 & reset pilihan anggota ke "Semua".
+// Tab "Kehadiran Tim" default menampilkan bulan berjalan (bisa diubah di toolbar).
 onMounted(() => {
   filters.setPage(1);
-  if (props.scope === "team") teamMemberId.value = "";
+  if (props.scope === "team") {
+    teamMemberId.value = "";
+    const { first, last } = currentMonthRange();
+    filters.dateGte = first;
+    filters.dateLte = last;
+  }
 });
 
 </script>

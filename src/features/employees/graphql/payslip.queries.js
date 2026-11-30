@@ -12,8 +12,14 @@ export const GET_MY_PAYSLIPS = gql`
     getEmployee(id: $getEmployeeId) {
       data {
         id
+        code
         fullName
+        roleName
         level {
+          id
+          name
+        }
+        branch {
           id
           name
         }
@@ -27,6 +33,29 @@ export const GET_MY_PAYSLIPS = gql`
           legalName
           npwp
           logo
+          email
+          phone
+          website
+        }
+        taxInfo {
+          ptkpStatus
+        }
+        bankAccounts {
+          results {
+            bankName
+            accountNumber
+            isPrimary
+          }
+        }
+        salaries {
+          results {
+            components {
+              componentType {
+                id
+                name
+              }
+            }
+          }
         }
         payslips(params: $params) {
           count
@@ -57,6 +86,8 @@ export const GET_MY_PAYSLIPS = gql`
               amount
               componentTypeId
               category
+              dailyRate
+              paidDays
               prorated
               order
             }

@@ -1,7 +1,7 @@
 <script setup>
 // Form tambah/ubah tipe cuti — kontrak LeaveTypeInput: name, description,
 // paidSalaryComponentIds, needReason, needAttachment, needApproval, needClockIn,
-// isActive, useParentApproval.
+// needFieldVisit, isActive, useParentApproval, attendanceStatus, usage.
 //
 // Catatan: `isPaid` (lama) diganti `paidSalaryComponentIds` — daftar komponen
 // gaji yang TETAP dibayarkan selama karyawan menjalani cuti jenis ini. Bila
@@ -12,6 +12,7 @@ import BaseModal from "@/shared/components/BaseModal.vue";
 import SearchableSelect from "@/shared/components/SearchableSelect.vue";
 import { useSalaryComponentTypeSearch } from "@/features/salaryComponentTypes/composables/useSalaryComponentTypeSearch";
 import { LIST_SALARY_COMPONENT_TYPE } from "@/features/salaryComponentTypes/graphql/salaryComponentType.queries";
+import { useEnumChoices } from "@/shared/composables/useEnumChoices";
 import { useLeaveTypeDetail } from "../composables/useLeaveTypeDetail";
 
 const props = defineProps({
@@ -32,6 +33,10 @@ const { leaveType: fullType } = useLeaveTypeDetail(editId);
 // Picker komponen gaji (async search) untuk paidSalaryComponentIds.
 const { options: componentOptions, loading: componentLoading, setSearch: setComponentSearch } =
   useSalaryComponentTypeSearch();
+
+// Pilihan enum dari backend (nilai yang dikirim = nama enum, mis. "ON_LEAVE").
+const { options: attendanceStatusOptions } = useEnumChoices("LEAVE_TYPE_ATTENDANCE_STATUS");
+const { options: usageOptions } = useEnumChoices("LEAVE_TYPE_USAGE");
 
 // Katalog komponen aktif (untuk memetakan id → label chip saat prefill edit).
 const { result: catalogResult } = useQuery(
@@ -55,8 +60,11 @@ const blank = () => ({
   needAttachment: false,
   needApproval: false,
   needClockIn: false,
+  needFieldVisit: false,
   isActive: true,
   useParentApproval: false,
+  attendanceStatus: "ON_LEAVE",
+  usage: "DAY",
 });
 
 const form = ref(blank());
@@ -72,8 +80,11 @@ function fillForm() {
         needAttachment: !!s.needAttachment,
         needApproval: !!s.needApproval,
         needClockIn: !!s.needClockIn,
+        needFieldVisit: !!s.needFieldVisit,
         isActive: s.isActive ?? true,
         useParentApproval: !!s.useParentApproval,
+        attendanceStatus: s.attendanceStatus ?? "ON_LEAVE",
+        usage: s.usage ?? "DAY",
       }
     : blank();
 }
@@ -101,8 +112,11 @@ function onSubmit() {
     needAttachment: !!f.needAttachment,
     needApproval: !!f.needApproval,
     needClockIn: !!f.needClockIn,
+    needFieldVisit: !!f.needFieldVisit,
     isActive: !!f.isActive,
     useParentApproval: !!f.useParentApproval,
+    attendanceStatus: f.attendanceStatus || null,
+    usage: f.usage || null,
   };
   emit("save", { id: props.leaveType?.id ?? null, input });
 }
@@ -131,6 +145,24 @@ const toggleCls = "flex cursor-pointer items-start gap-3 rounded-lg border borde
       <div>
         <label :class="labelCls">Deskripsi</label>
         <textarea v-model="form.description" rows="2" :class="fieldCls" placeholder="Opsional"></textarea>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label :class="labelCls">Status Kehadiran</label>
+          <select v-model="form.attendanceStatus" :class="fieldCls">
+            <option v-for="o in attendanceStatusOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+          </select>
+          <p class="mt-1 text-[12px] text-mahir-muted">Status yang tercatat di absensi saat karyawan menjalani cuti/izin jenis ini.</p>
+        </div>
+
+        <div>
+          <label :class="labelCls">Satuan Penggunaan</label>
+          <select v-model="form.usage" :class="fieldCls">
+            <option v-for="o in usageOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+          </select>
+          <p class="mt-1 text-[12px] text-mahir-muted">Cuti dihitung per hari, per jam, atau keduanya.</p>
+        </div>
       </div>
 
       <div>
@@ -183,11 +215,19 @@ const toggleCls = "flex cursor-pointer items-start gap-3 rounded-lg border borde
           </span>
         </label>
 
-        <label :class="[toggleCls, 'sm:col-span-2']">
+        <label :class="toggleCls">
           <input v-model="form.needClockIn" type="checkbox" class="mt-0.5 h-4 w-4 accent-mahir-primary" />
           <span>
             <span class="block text-sm font-medium text-slate-700">Wajib absen (clock-in)</span>
             <span class="block text-[12px] text-mahir-muted">Karyawan tetap wajib melakukan absensi saat menjalani cuti/izin jenis ini.</span>
+          </span>
+        </label>
+
+        <label :class="toggleCls">
+          <input v-model="form.needFieldVisit" type="checkbox" class="mt-0.5 h-4 w-4 accent-mahir-primary" />
+          <span>
+            <span class="block text-sm font-medium text-slate-700">Wajib kunjungan lapangan</span>
+            <span class="block text-[12px] text-mahir-muted">Jenis ini menandai aktivitas kunjungan/kerja lapangan.</span>
           </span>
         </label>
 

@@ -57,6 +57,7 @@ const routes = [
       { path: "tipe-cuti/:id", name: "tipe-cuti-detail", component: () => import("@/features/leaveTypes/views/LeaveTypeDetailView.vue"), meta: { title: "Detail Tipe Cuti", permission: "getLeaveType" } },
       { path: "cabang", name: "cabang", component: () => import("@/features/branches/views/BranchesView.vue"), meta: { title: "Manajemen Cabang", permission: "listBranch" } },
       { path: "cabang/:id", name: "cabang-detail", component: () => import("@/features/branches/views/BranchDetailView.vue"), meta: { title: "Detail Cabang", permission: "getBranch" } },
+      { path: "kalender-tahunan", name: "kalender-tahunan", component: () => import("@/features/holidays/views/HolidayCalendarView.vue"), meta: { title: "Kalender Tahunan", permission: "listHoliday" } },
       { path: "komponen-penggajian", name: "komponen-penggajian", component: () => import("@/features/salaryComponentTypes/views/SalaryComponentTypesView.vue"), meta: { title: "Komponen Penggajian", permission: "listSalaryComponentType" } },
       { path: "approver-penggajian", name: "approver-penggajian", component: () => import("@/features/payrollMandatoryApprovers/views/PayrollMandatoryApproversView.vue"), meta: { title: "Approver Penggajian", permission: "listPayrollMandatoryApprover" } },
       { path: "penggajian", name: "penggajian", component: () => import("@/features/payroll/views/PayrollTabsView.vue"), meta: { title: "Penggajian", permission: ["listPayslip", "listPayslipApproval", "listEmployeeSalaryDeduction"] } },
