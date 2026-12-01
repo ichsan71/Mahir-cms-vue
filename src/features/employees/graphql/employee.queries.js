@@ -325,6 +325,26 @@ export const BULK_IMPORT_EMPLOYEE = gql`
   }
 `;
 
+// Ubah data BANYAK karyawan sekaligus (updateEmployeeBulk). `items` = daftar
+// { id, ...field }: hanya field yang disertakan yang diubah (partial update);
+// `id` = id karyawan. `notifyEmail` opsional = tujuan ringkasan hasil. Backend
+// bisa memprosesnya async (queued); respons { count, queued, requestId, results }.
+export const UPDATE_EMPLOYEE_BULK = gql`
+  mutation UpdateEmployeeBulk($items: [EmployeeBulkUpdateInput!]!, $notifyEmail: String) {
+    updateEmployeeBulk(items: $items, notifyEmail: $notifyEmail) {
+      data {
+        count
+        queued
+        requestId
+        results {
+          id
+          fullName
+        }
+      }
+    }
+  }
+`;
+
 // Minta template impor karyawan dikirim ke email (proses async di backend).
 // Backend menyusun berkas template & mengirimkannya ke `email`; respons hanya
 // metadata antrean (detail, requestId).

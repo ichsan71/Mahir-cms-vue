@@ -1,11 +1,11 @@
 <script setup>
 import { ref, watch, onUnmounted } from "vue";
 import { useEmployeeFiltersStore } from "../stores/employeeFilters.store";
-import { MagnifyingGlassIcon, ShareIcon, ArrowDownTrayIcon, ArrowUpTrayIcon } from "@heroicons/vue/24/outline";
+import { MagnifyingGlassIcon, ShareIcon, ArrowDownTrayIcon, ArrowUpTrayIcon, EnvelopeIcon, PencilSquareIcon } from "@heroicons/vue/24/outline";
 import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { PERM } from "../permissions";
 
-const emit = defineEmits(["export", "import"]);
+const emit = defineEmits(["export", "import", "bulk-email", "bulk-update"]);
 
 const auth = useAuthStore();
 const filters = useEmployeeFiltersStore();
@@ -65,6 +65,26 @@ watch(
         class="w-[160px] rounded-lg border border-mahir-border py-2 pl-9 pr-3 text-sm focus:border-mahir-primary focus:outline-none focus:ring-1 focus:ring-mahir-primary"
       />
     </div>
+
+    <!-- Ubah massal karyawan -->
+    <button
+      v-if="auth.can(PERM.BULK_UPDATE)"
+      type="button"
+      class="flex items-center gap-1.5 rounded-lg border border-mahir-border bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+      @click="emit('bulk-update')"
+    >
+      <PencilSquareIcon class="h-4 w-4" /> Ubah Massal
+    </button>
+
+    <!-- Ubah email massal -->
+    <button
+      v-if="auth.can(PERM.ADMIN_CHANGE_EMAIL_BULK)"
+      type="button"
+      class="flex items-center gap-1.5 rounded-lg border border-mahir-border bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+      @click="emit('bulk-email')"
+    >
+      <EnvelopeIcon class="h-4 w-4" /> Ubah Email Massal
+    </button>
 
     <!-- Import -->
     <button

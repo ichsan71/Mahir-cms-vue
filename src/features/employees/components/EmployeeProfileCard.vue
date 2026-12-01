@@ -35,9 +35,13 @@ defineProps({
   // Tampilkan blok identitas (avatar, nama, posisi) di atas kartu. Di detail
   // karyawan blok ini dipindah jadi header persisten, jadi disembunyikan di sini.
   showIdentity: { type: Boolean, default: true },
+  // Tampilkan tombol ubah email (admin) di sebelah email pada kartu "Akses
+  // Aplikasi". Dikontrol parent (detail karyawan) via izin adminChangeEmail;
+  // default false agar "Profil Saya" tidak menampilkannya.
+  canEditEmail: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["add-address", "edit-address", "delete-address"]);
+const emit = defineEmits(["add-address", "edit-address", "delete-address", "edit-email"]);
 
 // Jumlah hari kerja dalam pola kerja karyawan (untuk ringkasan jadwal).
 function workdayCount(wp) {
@@ -217,13 +221,24 @@ function workdayCount(wp) {
                   {{ employee.user?.email || "—" }}
                 </span>
               </div>
-              <button
-                v-if="employee.user?.email"
-                class="text-slate-400 hover:text-mahir-primary md:opacity-0 group-hover:opacity-100 transition-all duration-200 shrink-0"
-                title="Copy Email"
-              >
-                <DocumentDuplicateIcon class="h-4 w-4" />
-              </button>
+              <div class="flex items-center gap-1 shrink-0">
+                <button
+                  v-if="canEditEmail && employee.user?.id"
+                  type="button"
+                  class="text-slate-400 hover:text-mahir-primary transition-colors"
+                  title="Ubah Email"
+                  @click="emit('edit-email')"
+                >
+                  <PencilIcon class="h-4 w-4" />
+                </button>
+                <button
+                  v-if="employee.user?.email"
+                  class="text-slate-400 hover:text-mahir-primary md:opacity-0 group-hover:opacity-100 transition-all duration-200"
+                  title="Copy Email"
+                >
+                  <DocumentDuplicateIcon class="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div class="flex items-center justify-between gap-3 group">

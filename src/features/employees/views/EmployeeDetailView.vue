@@ -1,8 +1,11 @@
 <script setup>
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useMutation } from "@vue/apollo-composable";
 import { useEmployeeDetail } from "../composables/useEmployeeDetail";
 import { useEmployeeAddresses } from "../composables/useEmployeeAddresses";
+import { ADMIN_CHANGE_EMAIL } from "../graphql/access.queries";
+import { useToastStore } from "@/stores/toast.store";
 import EmployeeIdentityHeader from "../components/EmployeeIdentityHeader.vue";
 import EmployeeProfileCard from "../components/EmployeeProfileCard.vue";
 import EmployeeAccessCard from "../components/EmployeeAccessCard.vue";
@@ -16,6 +19,7 @@ import EmployeeEmergencyContactCard from "../components/EmployeeEmergencyContact
 import EmployeeFamilyMemberCard from "../components/EmployeeFamilyMemberCard.vue";
 import EmployeeAttendanceCard from "../components/EmployeeAttendanceCard.vue";
 import EmployeeAddressModal from "../components/EmployeeAddressModal.vue";
+import EmployeeChangeEmailModal from "../components/EmployeeChangeEmailModal.vue";
 import ConfirmDialog from "@/shared/components/ConfirmDialog.vue";
 import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { PERM } from "../permissions";
@@ -24,6 +28,7 @@ import { ArrowLeftIcon, ArrowPathIcon, UserMinusIcon } from "@heroicons/vue/24/o
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
+const toast = useToastStore();
 
 const id = computed(() => route.params.id);
 const { employee, loading, refetch } = useEmployeeDetail(id);
@@ -64,6 +69,42 @@ const tab = ref("profil");
 
 function goBack() {
   router.push({ name: "karyawan" });
+}
+
+// ── Ubah email akun karyawan (admin) ────────────────────────────────────────
+// adminChangeEmail memakai id AKUN USER (employee.user.id), bukan id karyawan.
+const accountUserId = computed(() => {
+  const n = Number(employee.value?.user?.id);
+  return Number.isInteger(n) && n > 0 ? n : null;
+});
+// Tombol ubah email di kartu "Akses Aplikasi" (tab Profil) hanya untuk yang
+// punya izin adminChangeEmail & karyawan punya akun user.
+const canEditEmail = computed(
+  () => auth.can(PERM.ADMIN_CHANGE_EMAIL) && accountUserId.value !== null,
+);
+
+const emailModalOpen = ref(false);
+const { mutate: adminChangeEmail, loading: changingEmail } = useMutation(ADMIN_CHANGE_EMAIL);
+
+async function handleChangeEmail({ newEmail }) {
+  if (!accountUserId.value) return;
+  try {
+    const res = await adminChangeEmail({
+      input: { userId: accountUserId.value, newEmail },
+    });
+    if (res?.errors?.length) throw new Error(res.errors[0].message);
+    if (!res?.data?.adminChangeEmail?.data) throw new Error("Gagal mengubah email");
+    toast.success("Email karyawan berhasil diubah.");
+    emailModalOpen.value = false;
+    refetch();
+  } catch (e) {
+    const msg =
+      e?.graphQLErrors?.[0]?.message ||
+      e?.networkError?.message ||
+      e?.message ||
+      "Gagal mengubah email. Coba lagi.";
+    toast.error(msg.replace(/^GraphQL error:\s*/i, "").trim());
+  }
 }
 
 // ── Kelola alamat karyawan (CRUD, ditampilkan di kartu profil) ──────────────
@@ -176,9 +217,11 @@ async function handleDeleteAddress() {
       :can-add-address="canAddAddress"
       :can-edit-address="canEditAddress"
       :can-delete-address="canDeleteAddress"
+      :can-edit-email="canEditEmail"
       @add-address="openAddAddress"
       @edit-address="openEditAddress"
       @delete-address="openDeleteAddress"
+      @edit-email="emailModalOpen = true"
     />
 
     <EmployeeAccessCard v-if="canViewAccess" v-show="tab === 'akses'" :employee="employee" />
@@ -201,6 +244,14 @@ async function handleDeleteAddress() {
 
     <EmployeeAttendanceCard v-if="canViewAttendance" v-show="tab === 'kehadiran'" :employee="employee" />
   </template>
+
+  <!-- Ubah email akun karyawan (admin) -->
+  <EmployeeChangeEmailModal
+    v-model:open="emailModalOpen"
+    :saving="changingEmail"
+    :current-email="employee?.user?.email ?? ''"
+    @submit="handleChangeEmail"
+  />
 
   <!-- Tambah / ubah alamat karyawan -->
   <EmployeeAddressModal

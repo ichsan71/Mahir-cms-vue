@@ -10,6 +10,8 @@ import EmployeeTable from "../components/EmployeeTable.vue";
 import EmployeeRegisterModal from "../components/EmployeeRegisterModal.vue";
 import EmployeeExportModal from "../components/EmployeeExportModal.vue";
 import ImportEmployeeModal from "../components/ImportEmployeeModal.vue";
+import BulkChangeEmailModal from "../components/BulkChangeEmailModal.vue";
+import BulkUpdateEmployeeModal from "../components/BulkUpdateEmployeeModal.vue";
 import EmployeeOrgChart from "../components/EmployeeOrgChart.vue";
 import BulkManualAttendanceCard from "../components/BulkManualAttendanceCard.vue";
 import ConfirmDialog from "@/shared/components/ConfirmDialog.vue";
@@ -107,6 +109,21 @@ function handleImported() {
   refetch();
 }
 
+// Ubah email massal (adminChangeEmailBulk, bisa async di backend).
+const bulkEmailOpen = ref(false);
+
+function handleBulkEmailChanged() {
+  // Email mungkin diproses async; refetch agar perubahan yang sudah jadi terlihat.
+  refetch();
+}
+
+// Ubah data karyawan massal (updateEmployeeBulk, bisa async di backend).
+const bulkUpdateOpen = ref(false);
+
+function handleBulkUpdated() {
+  refetch();
+}
+
 // Hapus: tampung target lalu konfirmasi dulu sebelum eksekusi.
 const confirmOpen = ref(false);
 const deleteTarget = ref(null);
@@ -196,7 +213,12 @@ async function handleResend() {
       <h2 class="font-semibold text-slate-900">
         Daftar Karyawan
       </h2>
-      <EmployeeToolbar @export="exportOpen = true" @import="importOpen = true" />
+      <EmployeeToolbar
+        @export="exportOpen = true"
+        @import="importOpen = true"
+        @bulk-email="bulkEmailOpen = true"
+        @bulk-update="bulkUpdateOpen = true"
+      />
     </div>
 
     <EmployeeTable
@@ -255,6 +277,18 @@ async function handleResend() {
   <ImportEmployeeModal
     v-model:open="importOpen"
     @imported="handleImported"
+  />
+
+  <!-- Modal ubah email massal -->
+  <BulkChangeEmailModal
+    v-model:open="bulkEmailOpen"
+    @changed="handleBulkEmailChanged"
+  />
+
+  <!-- Modal ubah data karyawan massal -->
+  <BulkUpdateEmployeeModal
+    v-model:open="bulkUpdateOpen"
+    @updated="handleBulkUpdated"
   />
 
   <!-- Konfirmasi hapus karyawan -->

@@ -16,8 +16,14 @@ export const PERM = {
   EXPORT: "exportEmployee",
   // Impor karyawan massal dari berkas CSV/XLSX (proses async di backend).
   IMPORT: "bulkImportEmployee",
+  // Ubah data banyak karyawan sekaligus (bulk, proses bisa async di backend).
+  BULK_UPDATE: "updateEmployeeBulk",
   // Kirim ulang email verifikasi untuk user yang belum aktif.
   RESEND_VERIFICATION: "resendVerificationEmail",
+  // Ubah email akun karyawan oleh admin (tanpa perlu password karyawan tsb).
+  ADMIN_CHANGE_EMAIL: "adminChangeEmail",
+  // Ubah email banyak akun karyawan sekaligus (bulk, proses async di backend).
+  ADMIN_CHANGE_EMAIL_BULK: "adminChangeEmailBulk",
   // Alamat karyawan (dikelola di halaman detail karyawan).
   ADDRESS_CREATE: "createEmployeeAddress",
   ADDRESS_EDIT: "editEmployeeAddress",
