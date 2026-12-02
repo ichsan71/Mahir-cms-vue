@@ -168,7 +168,7 @@ async function submit() {
           </div>
 
           <!-- Body -->
-          <div class="flex flex-col gap-5 overflow-y-auto px-6 py-5">
+          <div class="flex min-h-0 flex-1 flex-col gap-5 px-6 py-5">
             <!-- Panel tambah karyawan -->
             <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div class="min-w-0 flex-1">
@@ -196,7 +196,7 @@ async function submit() {
             </div>
 
             <!-- Daftar baris -->
-            <div class="overflow-hidden rounded-xl border border-mahir-border">
+            <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-mahir-border">
               <div class="flex items-center justify-between gap-3 border-b border-mahir-border bg-slate-50/60 px-4 py-2.5">
                 <span class="text-[13px] font-semibold text-slate-700">
                   Daftar perubahan
@@ -219,7 +219,8 @@ async function submit() {
                 </p>
               </div>
 
-              <div v-else class="overflow-x-auto">
+              <div v-else class="min-h-0 flex-1 overflow-y-auto">
+                <div class="overflow-x-auto">
                 <table class="w-full min-w-[620px] text-sm">
                   <thead>
                     <tr class="border-b border-mahir-border text-left text-[12px] text-mahir-muted">
@@ -268,6 +269,7 @@ async function submit() {
                     </tr>
                   </tbody>
                 </table>
+                </div>
               </div>
             </div>
 
