@@ -149,6 +149,10 @@ const typeConflicts = computed(() => {
 
 // ── Submit ──────────────────────────────────────────────────────────────────
 const notifyEmail = ref("");
+// Error per-baris dari backend (all-or-nothing per fase) — ditampilkan sbg banner
+// + dipakai menandai kartu karyawan yang gagal; editan dipertahankan utk diperbaiki.
+const lastRowErrors = ref([]);
+const failedNames = computed(() => new Set(lastRowErrors.value.map((e) => e.label)));
 
 const canApply = computed(() => {
   if (submitting.value || !props.picked.length || !validComponents.value.length) return false;
@@ -161,8 +165,10 @@ async function onApply() {
   if (!canApply.value) return;
   const f = form.value;
   const newComps = validComponents.value;
+  lastRowErrors.value = [];
 
   // Karyawan belum punya struktur → buat baru (createEmployeeSalaryBulk).
+  // `createLabels` sejajar createItems → menamai baris yang gagal dari pesan backend.
   const createItems = createTargets.value.map((r) => ({
     employeeId: Number(r.id),
     effectiveDate: f.effectiveDate,
@@ -173,30 +179,44 @@ async function onApply() {
     notes: f.notes?.trim() || null,
     components: newComps,
   }));
+  const createLabels = createTargets.value.map((r) => r.name);
 
   // Karyawan sudah punya struktur AKTIF → TAMBAH komponen baru ke record itu
   // (updateEmployeeSalaryBulk). PENTING: backend meng-INSERT komponen yang dikirim
   // (bukan replace) & ada unique constraint (salary, componentType) → JANGAN kirim
-  // ulang komponen lama (duplikat → error "uniq_salary_component_per_type"). Kirim
-  // HANYA komponen baru yang TIPE-nya belum ada di struktur itu; tipe yang sudah ada
-  // dilewati (dipantau via `typeConflicts`). Karyawan yang tak ada komponen baru utk
-  // ditambah dibuang dari daftar. Field struktur lain tak diubah.
-  const updateItems = updateTargets.value
-    .map((r) => {
-      const existingTypes = new Set(
-        (r.salary.components ?? []).map((c) => Number(c.componentType?.id)).filter(Boolean),
-      );
-      const toAdd = newComps.filter((c) => !existingTypes.has(c.componentTypeId));
-      return { id: Number(r.salary.id), components: toAdd };
-    })
-    .filter((it) => it.components.length > 0);
+  // ulang komponen lama (duplikat → error). Update hanya kirim {id, components-baru}
+  // (field lain tak berubah → tak dikirim). Karyawan tanpa komponen baru dibuang.
+  // `updateLabels` dibangun sejajar updateItems (urutan harus sama setelah filter).
+  const updateItems = [];
+  const updateLabels = [];
+  for (const r of updateTargets.value) {
+    const existingTypes = new Set(
+      (r.salary.components ?? []).map((c) => Number(c.componentType?.id)).filter(Boolean),
+    );
+    const toAdd = newComps.filter((c) => !existingTypes.has(c.componentTypeId));
+    if (!toAdd.length) continue;
+    updateItems.push({ id: Number(r.salary.id), components: toAdd });
+    updateLabels.push(r.name);
+  }
 
-  const result = await applyBulk({ createItems, updateItems, notifyEmail: notifyEmail.value });
+  const result = await applyBulk({
+    createItems,
+    updateItems,
+    createLabels,
+    updateLabels,
+    notifyEmail: notifyEmail.value,
+  });
   if (result) {
-    // Reset isian setelah berhasil (daftar karyawan dibiarkan agar bisa lanjut).
-    form.value = blankForm();
-    rows.value = [blankRow()];
+    lastRowErrors.value = result.rowErrors ?? [];
+    // Set isActive baru otomatis menonaktifkan struktur aktif lain (backend) → refetch,
+    // jangan patch lokal.
     await refetchSalary();
+    // Reset isian HANYA bila sukses penuh; bila ada baris gagal, biarkan editan agar
+    // user bisa perbaiki & kirim ulang (all-or-nothing per fase).
+    if (!result.rowErrors?.length) {
+      form.value = blankForm();
+      rows.value = [blankRow()];
+    }
     emit("applied", result);
   }
 }
@@ -275,7 +295,12 @@ const subHeadCls = "text-[11px] font-semibold uppercase tracking-wider text-slat
         <span><b>{{ inactiveOnlyCount }}</b> karyawan punya struktur lama yang <b>tidak aktif</b> (ditandai di bawah) — karena tak ada struktur aktif, mereka akan <b>dibuatkan struktur baru</b>.</span>
       </div>
       <div class="max-h-80 divide-y divide-mahir-border overflow-y-auto rounded-xl border border-mahir-border">
-        <div v-for="row in currentSalaryRows" :key="row.id" class="px-3 py-2.5">
+        <div
+          v-for="row in currentSalaryRows"
+          :key="row.id"
+          class="px-3 py-2.5"
+          :class="failedNames.has(row.name) ? 'bg-rose-50/60' : ''"
+        >
           <div class="flex flex-wrap items-center gap-2">
             <span class="w-40 flex-none truncate text-[13px] font-medium text-slate-700" :title="row.name">{{ row.name }}</span>
             <!-- Status struktur -->
@@ -415,6 +440,22 @@ const subHeadCls = "text-[11px] font-semibold uppercase tracking-wider text-slat
         Sebagian komponen tipenya <b>sudah ada</b> di struktur aktif
         <b>{{ typeConflicts.map((c) => c.name).join(", ") }}</b> — komponen itu <b>dilewati</b> (tak bisa ditambah ganda ke struktur yang sama). Untuk mengubah nilainya, edit struktur gaji karyawan tersebut langsung, atau pakai mode "Buat struktur baru".
       </span>
+    </div>
+
+    <!-- Error per-baris dari backend (fase yang gagal = tak ada yang tersimpan) -->
+    <div
+      v-if="lastRowErrors.length"
+      class="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-[12.5px] text-rose-700"
+    >
+      <div class="mb-1 flex items-center gap-1.5 font-semibold">
+        <ExclamationTriangleIcon class="h-4 w-4 flex-none" />
+        {{ lastRowErrors.length }} baris gagal disimpan — perbaiki lalu kirim ulang:
+      </div>
+      <ul class="ml-5 list-disc space-y-0.5">
+        <li v-for="(e, i) in lastRowErrors" :key="i">
+          <b class="font-semibold">{{ e.label }}</b>: {{ e.message }}
+        </li>
+      </ul>
     </div>
 
     <!-- Notifikasi + aksi -->
