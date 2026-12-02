@@ -40,6 +40,7 @@ const routes = [
       { path: "", redirect: "/dashboard" },
       { path: "dashboard", name: "dashboard", component: () => import("@/features/dashboard/views/DashboardView.vue"), meta: { title: "Dashboard" } },
       { path: "karyawan", name: "karyawan", component: () => import("@/features/employees/views/EmployeesView.vue"), meta: { title: "Manajemen Karyawan", permission: "listEmployee" } },
+      { path: "karyawan/ubah-massal", name: "karyawan-ubah-massal", component: () => import("@/features/employees/views/EmployeeBulkUpdateView.vue"), meta: { title: "Ubah Massal Karyawan", permission: ["updateEmployeeBulk", "setUserGroupsBulk", "createEmployeeSalaryBulk"] } },
       { path: "karyawan/:id", name: "karyawan-detail", component: () => import("@/features/employees/views/EmployeeDetailView.vue"), meta: { title: "Detail Karyawan", permission: "getEmployee" } },
       { path: "perusahaan", name: "perusahaan", component: () => import("@/features/companies/views/CompaniesView.vue"), meta: { title: "Manajemen Perusahaan", permission: "listCompany" } },
       { path: "perusahaan/:id", name: "perusahaan-detail", component: () => import("@/features/companies/views/CompanyDetailView.vue"), meta: { title: "Detail Perusahaan", permission: "getCompany" } },

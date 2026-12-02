@@ -66,9 +66,9 @@ watch(
       />
     </div>
 
-    <!-- Ubah massal karyawan -->
+    <!-- Ubah massal karyawan (halaman tersendiri: banyak section) -->
     <button
-      v-if="auth.can(PERM.BULK_UPDATE)"
+      v-if="auth.can([PERM.BULK_UPDATE, PERM.GROUP_SET_BULK, PERM.SALARY_CREATE_BULK])"
       type="button"
       class="flex items-center gap-1.5 rounded-lg border border-mahir-border bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
       @click="emit('bulk-update')"

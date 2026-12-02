@@ -31,6 +31,8 @@ export const PERM = {
   // Hak akses (tab Hak Akses di detail karyawan): melihat katalog group & menyetel group user.
   GROUP_LIST: "listGroup",
   GROUP_SET: "setUserGroups",
+  // Setel group BANYAK user sekaligus (halaman Ubah Massal → section Hak Akses).
+  GROUP_SET_BULK: "setUserGroupsBulk",
   // Saldo cuti (tab Saldo Cuti di detail karyawan): melihat, menambah & mengubah saldo cuti karyawan.
   BALANCE_LIST: "listLeaveBalance",
   BALANCE_CREATE: "createLeaveBalance",
@@ -41,6 +43,8 @@ export const PERM = {
   SALARY_CREATE: "createEmployeeSalary",
   SALARY_EDIT: "editEmployeeSalary",
   SALARY_DELETE: "deleteEmployeeSalary",
+  // Buat struktur gaji BANYAK karyawan sekaligus (halaman Ubah Massal → section Struktur Gaji).
+  SALARY_CREATE_BULK: "createEmployeeSalaryBulk",
   // Rekening bank (tab Rekening Bank di detail karyawan).
   BANK_LIST: "listEmployeeBankAccount",
   BANK_CREATE: "createEmployeeBankAccount",

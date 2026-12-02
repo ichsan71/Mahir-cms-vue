@@ -1,0 +1,362 @@
+<script setup>
+// Section "Struktur Gaji" pada halaman Ubah Massal. BUAT struktur gaji baru untuk
+// banyak karyawan sekaligus via createEmployeeSalaryBulk (nilai sama ke semua).
+// Tiap karyawan terpilih dibuatkan 1 record struktur gaji dengan isian form +
+// daftar komponen yang sama. Catatan: ini MENAMBAH record baru, bukan mengganti
+// struktur lama. Karyawan terpilih diterima lewat prop `picked` dari induk.
+import { ref, computed } from "vue";
+import { useQuery } from "@vue/apollo-composable";
+import { BanknotesIcon, PlusIcon, TrashIcon, ArrowPathIcon, ExclamationTriangleIcon } from "@heroicons/vue/24/outline";
+import SearchableSelect from "@/shared/components/SearchableSelect.vue";
+import { useSalaryComponentTypeSearch } from "@/features/salaryComponentTypes/composables/useSalaryComponentTypeSearch";
+import { categoryLabel, categoryBadgeClass } from "@/features/salaryComponentTypes/constants";
+import { useBulkSalaryWrite } from "../../composables/useBulkSalaryWrite";
+import { LIST_EMPLOYEE_SALARY_SUMMARY } from "../../graphql/salary.queries";
+import { formatDate } from "@/shared/utils/format";
+
+const props = defineProps({
+  picked: { type: Array, default: () => [] },
+});
+const emit = defineEmits(["applied"]);
+
+const { applyBulk, submitting } = useBulkSalaryWrite();
+
+// ── Kondisi awal: struktur gaji AKTIF karyawan terpilih ─────────────────────
+const pickedIdNums = computed(() =>
+  props.picked.map((p) => Number(p.id)).filter((n) => Number.isInteger(n) && n > 0),
+);
+// Ambil SEMUA struktur (aktif & tidak aktif/lewat) agar user tetap melihat
+// struktur lama meski tidak aktif — jangan filter isActive di sini.
+const { result: salaryResult, loading: salaryLoading, refetch: refetchSalary } = useQuery(
+  LIST_EMPLOYEE_SALARY_SUMMARY,
+  () => ({ params: { employeeIds: pickedIdNums.value, page: 1, pageSize: 500 } }),
+  () => ({ enabled: pickedIdNums.value.length > 0, fetchPolicy: "cache-and-network" }),
+);
+// Peta employeeId → semua struktur miliknya.
+const salariesByEmp = computed(() => {
+  const map = {};
+  for (const s of salaryResult.value?.listEmployeeSalary?.data?.results ?? []) {
+    const eid = Number(s.employee?.id);
+    if (Number.isInteger(eid)) (map[eid] ||= []).push(s);
+  }
+  return map;
+});
+// Struktur yang ditampilkan per karyawan: utamakan yang AKTIF; bila tak ada,
+// ambil yang effectiveDate terbaru (sebagai "struktur terakhir, tidak aktif").
+function pickDisplay(list) {
+  if (!list?.length) return { salary: null, active: false };
+  const active = list.find((s) => s.isActive);
+  if (active) return { salary: active, active: true };
+  const latest = [...list].sort((a, b) =>
+    String(b.effectiveDate || "").localeCompare(String(a.effectiveDate || "")),
+  )[0];
+  return { salary: latest ?? null, active: false };
+}
+const currentSalaryRows = computed(() =>
+  props.picked.map((p) => {
+    const d = pickDisplay(salariesByEmp.value[Number(p.id)]);
+    return { id: p.id, name: p.name, salary: d.salary, active: d.active };
+  }),
+);
+// Punya struktur AKTIF → komponen ditambahkan ke struktur itu (update).
+// Tidak punya struktur aktif (walau punya yang lama/tidak aktif) → dibuatkan baru.
+const updateTargets = computed(() => currentSalaryRows.value.filter((r) => r.active));
+const createTargets = computed(() => currentSalaryRows.value.filter((r) => !r.active));
+// Karyawan yang punya struktur TAPI tidak aktif (lama/lewat) — untuk info.
+const inactiveOnlyCount = computed(
+  () => currentSalaryRows.value.filter((r) => !r.active && r.salary).length,
+);
+
+// Periode pembayaran — String bebas di backend; daftar ini sekadar pilihan UI
+// (samakan dgn EmployeeSalaryCard).
+const PAY_PERIODS = [
+  { value: "MONTHLY", label: "Bulanan" },
+  { value: "WEEKLY", label: "Mingguan" },
+  { value: "DAILY", label: "Harian" },
+];
+
+const blankForm = () => ({
+  effectiveDate: "",
+  payPeriod: "MONTHLY",
+  currency: "IDR",
+  paymentMethod: "",
+  isActive: true,
+  notes: "",
+});
+const form = ref(blankForm());
+
+// ── Baris komponen ──────────────────────────────────────────────────────────
+const { options: componentOptions, loading: componentLoading, setSearch: setComponentSearch } =
+  useSalaryComponentTypeSearch();
+
+function blankRow() {
+  return { componentTypeId: "", value: "", notes: "" };
+}
+const rows = ref([blankRow()]);
+function addRow() {
+  rows.value.push(blankRow());
+}
+function removeRow(i) {
+  rows.value.splice(i, 1);
+  if (!rows.value.length) rows.value = [blankRow()];
+}
+
+// Komponen valid (siap kirim).
+const validComponents = computed(() =>
+  rows.value
+    .filter((r) => r.componentTypeId && String(r.value).trim() !== "")
+    .map((r) => ({
+      componentTypeId: Number(r.componentTypeId),
+      value: Number(r.value),
+      notes: r.notes?.trim() || null,
+    })),
+);
+const estimatedTotal = computed(() =>
+  validComponents.value.reduce((sum, c) => (Number.isFinite(c.value) ? sum + c.value : sum), 0),
+);
+
+// ── Submit ──────────────────────────────────────────────────────────────────
+const notifyEmail = ref("");
+
+const canApply = computed(() => {
+  if (submitting.value || !props.picked.length || !validComponents.value.length) return false;
+  // Tanggal berlaku hanya wajib bila ada karyawan yang perlu DIBUATKAN struktur baru.
+  if (createTargets.value.length && !form.value.effectiveDate) return false;
+  return true;
+});
+
+async function onApply() {
+  if (!canApply.value) return;
+  const f = form.value;
+  const newComps = validComponents.value;
+
+  // Karyawan belum punya struktur → buat baru (createEmployeeSalaryBulk).
+  const createItems = createTargets.value.map((r) => ({
+    employeeId: Number(r.id),
+    effectiveDate: f.effectiveDate,
+    payPeriod: f.payPeriod || null,
+    currency: f.currency?.trim() || null,
+    paymentMethod: f.paymentMethod?.trim() || null,
+    isActive: !!f.isActive,
+    notes: f.notes?.trim() || null,
+    components: newComps,
+  }));
+
+  // Karyawan sudah punya struktur → ubah record existing (updateEmployeeSalaryBulk).
+  // Komponen lama DIPERTAHANKAN + ditambah yang baru (merge per componentTypeId;
+  // nilai baru menimpa bila tipe komponennya sama). Field struktur lain tak diubah.
+  const updateItems = updateTargets.value.map((r) => {
+    const byType = new Map();
+    for (const c of r.salary.components ?? []) {
+      const ctid = Number(c.componentType?.id);
+      if (ctid) {
+        byType.set(ctid, {
+          componentTypeId: ctid,
+          value: Number(c.value),
+          notes: c.notes?.trim?.() || null,
+        });
+      }
+    }
+    for (const c of newComps) byType.set(c.componentTypeId, c);
+    return { id: Number(r.salary.id), components: [...byType.values()] };
+  });
+
+  const result = await applyBulk({ createItems, updateItems, notifyEmail: notifyEmail.value });
+  if (result) {
+    // Reset isian setelah berhasil (daftar karyawan dibiarkan agar bisa lanjut).
+    form.value = blankForm();
+    rows.value = [blankRow()];
+    await refetchSalary();
+    emit("applied", result);
+  }
+}
+
+const money = (v) =>
+  Number.isFinite(Number(v))
+    ? new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(Number(v))
+    : "0";
+
+const fieldCls =
+  "w-full rounded-lg border border-mahir-border px-3 py-2 text-sm focus:border-mahir-primary focus:outline-none focus:ring-1 focus:ring-mahir-primary";
+const labelCls = "mb-1 block text-sm font-medium text-slate-700";
+const subHeadCls = "text-[11px] font-semibold uppercase tracking-wider text-slate-400";
+</script>
+
+<template>
+  <div class="space-y-6">
+    <p class="flex items-start gap-1.5 text-[12px] text-slate-500">
+      <BanknotesIcon class="mt-0.5 h-4 w-4 flex-none text-slate-400" />
+      Isi komponen gaji di bawah, lalu Terapkan. Apa yang terjadi pada tiap karyawan ditandai di daftar
+      <b class="mx-1 font-semibold text-slate-600">"Struktur gaji saat ini"</b>: dibuatkan struktur baru, atau
+      komponen ditambahkan ke struktur aktif yang sudah ada.
+    </p>
+
+    <!-- Kondisi awal: struktur gaji karyawan terpilih (aktif & tidak aktif) -->
+    <div v-if="picked.length">
+      <div class="mb-2 flex items-center gap-2">
+        <label :class="labelCls" class="mb-0">Struktur gaji saat ini</label>
+        <ArrowPathIcon v-if="salaryLoading" class="h-3.5 w-3.5 animate-spin text-slate-300" />
+      </div>
+      <div
+        v-if="inactiveOnlyCount"
+        class="mb-2 flex items-start gap-2 rounded-xl border border-mahir-border bg-slate-50 px-3.5 py-2.5 text-[12.5px] text-slate-600"
+      >
+        <ExclamationTriangleIcon class="mt-0.5 h-4 w-4 flex-none text-slate-400" />
+        <span><b>{{ inactiveOnlyCount }}</b> karyawan punya struktur lama yang <b>tidak aktif</b> (ditandai di bawah) — karena tak ada struktur aktif, mereka akan <b>dibuatkan struktur baru</b>.</span>
+      </div>
+      <div class="max-h-80 divide-y divide-mahir-border overflow-y-auto rounded-xl border border-mahir-border">
+        <div v-for="row in currentSalaryRows" :key="row.id" class="px-3 py-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="w-40 flex-none truncate text-[13px] font-medium text-slate-700" :title="row.name">{{ row.name }}</span>
+            <!-- Status struktur -->
+            <span v-if="row.active" class="inline-flex items-center gap-1.5 rounded bg-emerald-50 px-2 py-0.5 text-[11.5px] font-medium text-emerald-700">
+              Aktif · berlaku {{ formatDate(row.salary.effectiveDate) }}
+              <span v-if="row.salary.takeHome != null" class="text-emerald-600/80">· THP {{ row.salary.currency || 'IDR' }} {{ money(row.salary.takeHome) }}</span>
+            </span>
+            <span v-else-if="row.salary" class="inline-flex items-center gap-1.5 rounded bg-amber-50 px-2 py-0.5 text-[11.5px] font-medium text-amber-700">
+              Tidak aktif · berlaku {{ formatDate(row.salary.effectiveDate) }}
+            </span>
+            <span v-else class="text-[12px] italic text-slate-400">— belum ada struktur —</span>
+            <!-- Tanda aksi yang akan dilakukan -->
+            <span
+              class="ml-auto inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold"
+              :class="row.active ? 'bg-sky-50 text-sky-600' : 'bg-mahir-primary-soft/70 text-mahir-primary'"
+            >
+              {{ row.active ? '→ komponen ditambahkan' : '→ struktur baru dibuat' }}
+            </span>
+          </div>
+          <!-- Komponen gaji struktur yang ditampilkan -->
+          <div v-if="row.salary" class="mt-1.5 flex flex-wrap gap-1 pl-0 sm:pl-[10.5rem]">
+            <span
+              v-for="c in row.salary.components"
+              :key="c.id"
+              class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11.5px] font-medium"
+              :class="categoryBadgeClass(c.componentType?.category)"
+              :title="categoryLabel(c.componentType?.category)"
+            >
+              {{ c.componentType?.name }}<span v-if="c.componentType?.code" class="opacity-60">({{ c.componentType.code }})</span>:
+              {{ money(c.value) }}
+            </span>
+            <span v-if="!row.salary.components?.length" class="text-[11.5px] italic text-slate-400">tanpa komponen</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detail struktur -->
+    <div>
+      <h4 :class="subHeadCls">Detail struktur</h4>
+      <div class="mt-2 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div>
+          <label :class="labelCls">Tanggal Berlaku <span class="text-rose-500">*</span></label>
+          <input v-model="form.effectiveDate" type="date" :class="fieldCls" />
+        </div>
+        <div>
+          <label :class="labelCls">Periode Pembayaran</label>
+          <select v-model="form.payPeriod" :class="fieldCls">
+            <option v-for="p in PAY_PERIODS" :key="p.value" :value="p.value">{{ p.label }}</option>
+          </select>
+        </div>
+        <div>
+          <label :class="labelCls">Mata Uang</label>
+          <input v-model="form.currency" type="text" placeholder="IDR" :class="fieldCls" />
+        </div>
+        <div>
+          <label :class="labelCls">Metode Pembayaran</label>
+          <input v-model="form.paymentMethod" type="text" placeholder="mis. Transfer Bank" :class="fieldCls" />
+        </div>
+        <div class="flex items-center gap-2 pt-6">
+          <input id="bulk-salary-active" v-model="form.isActive" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-mahir-primary focus:ring-mahir-primary" />
+          <label for="bulk-salary-active" class="text-sm font-medium text-slate-700">Jadikan struktur aktif</label>
+        </div>
+        <div class="md:col-span-2">
+          <label :class="labelCls">Catatan</label>
+          <textarea v-model="form.notes" rows="2" placeholder="Opsional" :class="fieldCls"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Komponen -->
+    <div>
+      <div class="flex items-center justify-between">
+        <h4 :class="subHeadCls">Komponen gaji <span class="text-rose-500">*</span></h4>
+        <span class="text-[11.5px] text-slate-400">Estimasi total: {{ money(estimatedTotal) }}</span>
+      </div>
+      <div class="mt-2 space-y-2">
+        <div
+          v-for="(r, i) in rows"
+          :key="i"
+          class="flex flex-col gap-2 rounded-xl border border-mahir-border p-2.5 sm:flex-row sm:items-start"
+        >
+          <div class="min-w-0 flex-1">
+            <SearchableSelect
+              v-model="r.componentTypeId"
+              :options="componentOptions"
+              :loading="componentLoading"
+              placeholder="Pilih komponen…"
+              search-placeholder="Cari komponen…"
+              @search="setComponentSearch"
+            />
+          </div>
+          <input
+            v-model="r.value"
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="Nominal"
+            class="w-full rounded-lg border border-mahir-border px-3 py-2 text-sm focus:border-mahir-primary focus:outline-none focus:ring-1 focus:ring-mahir-primary sm:w-40"
+          />
+          <input
+            v-model="r.notes"
+            type="text"
+            placeholder="Catatan (opsional)"
+            class="w-full rounded-lg border border-mahir-border px-3 py-2 text-sm focus:border-mahir-primary focus:outline-none focus:ring-1 focus:ring-mahir-primary sm:w-44"
+          />
+          <button
+            type="button"
+            class="inline-flex h-9 w-9 flex-none items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-mahir-danger"
+            title="Hapus baris"
+            @click="removeRow(i)"
+          >
+            <TrashIcon class="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+      <button
+        type="button"
+        class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-mahir-border px-3 py-1.5 text-[13px] font-semibold text-slate-600 hover:bg-slate-50"
+        @click="addRow"
+      >
+        <PlusIcon class="h-4 w-4" /> Tambah komponen
+      </button>
+    </div>
+
+    <!-- Notifikasi + aksi -->
+    <div class="border-t border-mahir-border pt-4">
+      <label :class="labelCls">
+        Kirim notifikasi ke email <span class="text-slate-400">(opsional)</span>
+      </label>
+      <input v-model="notifyEmail" type="email" placeholder="nama@perusahaan.com" :class="fieldCls" />
+    </div>
+
+    <div class="flex items-center justify-between gap-3">
+      <p v-if="!picked.length" class="text-[12.5px] text-slate-500">Pilih karyawan dulu di atas.</p>
+      <p v-else-if="!validComponents.length" class="text-[12.5px] text-slate-500">Tambah minimal satu komponen (dengan nominal).</p>
+      <p v-else-if="createTargets.length && !form.effectiveDate" class="text-[12.5px] text-slate-500">Isi tanggal berlaku (untuk {{ createTargets.length }} karyawan yang dibuatkan baru).</p>
+      <span v-else class="text-[12.5px] text-slate-400">
+        <template v-if="createTargets.length">{{ createTargets.length }} dibuat</template>
+        <template v-if="createTargets.length && updateTargets.length"> · </template>
+        <template v-if="updateTargets.length">{{ updateTargets.length }} ditambah</template>
+      </span>
+      <button
+        type="button"
+        :disabled="!canApply"
+        class="inline-flex flex-none items-center gap-1.5 rounded-lg bg-mahir-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-mahir-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+        @click="onApply"
+      >
+        <ArrowPathIcon v-if="submitting" class="h-4 w-4 animate-spin" />
+        {{ submitting ? "Menyimpan…" : (picked.length ? `Terapkan ke ${picked.length} karyawan` : "Terapkan") }}
+      </button>
+    </div>
+  </div>
+</template>

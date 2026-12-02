@@ -93,3 +93,49 @@ export const LIST_EMPLOYEE_ACCOUNT = gql`
     }
   }
 `;
+
+// Setel (ganti seluruh) group BANYAK user sekaligus. `items` = daftar
+// { userId, access } di mana `access` adalah daftar NAMA group (string) —
+// bukan id (lihat SetUserGroupsBulkInput). Bersifat replace per user: himpunan
+// `access` yang dikirim menjadi group final user tsb. `notifyEmail` opsional =
+// tujuan ringkasan hasil (proses bisa async/queued).
+export const SET_USER_GROUPS_BULK = gql`
+  mutation SetUserGroupsBulk($items: [SetUserGroupsBulkInput!]!, $notifyEmail: String) {
+    setUserGroupsBulk(items: $items, notifyEmail: $notifyEmail) {
+      data {
+        count
+        queued
+        requestId
+        results {
+          id
+          email
+        }
+      }
+    }
+  }
+`;
+
+// Pencarian karyawan untuk modal "Ubah Massal" (shell banyak section): selain
+// id & nama, membawa id akun user, status aktif, dan daftar group SAAT INI
+// ({id,name}) — dibutuhkan section Hak Akses untuk mode tambah/ganti & menjaga
+// group di luar katalog agar tidak terhapus. Dipakai useEmployeeBulkSearch.
+export const LIST_EMPLOYEE_BULK = gql`
+  query ListEmployeeBulk($params: EmployeeParams) {
+    listEmployee(params: $params) {
+      data {
+        results {
+          id
+          fullName
+          user {
+            id
+            isActive
+            groups {
+              id
+              name
+            }
+          }
+        }
+      }
+    }
+  }
+`;

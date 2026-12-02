@@ -11,7 +11,6 @@ import EmployeeRegisterModal from "../components/EmployeeRegisterModal.vue";
 import EmployeeExportModal from "../components/EmployeeExportModal.vue";
 import ImportEmployeeModal from "../components/ImportEmployeeModal.vue";
 import BulkChangeEmailModal from "../components/BulkChangeEmailModal.vue";
-import BulkUpdateEmployeeModal from "../components/BulkUpdateEmployeeModal.vue";
 import EmployeeOrgChart from "../components/EmployeeOrgChart.vue";
 import BulkManualAttendanceCard from "../components/BulkManualAttendanceCard.vue";
 import ConfirmDialog from "@/shared/components/ConfirmDialog.vue";
@@ -117,11 +116,9 @@ function handleBulkEmailChanged() {
   refetch();
 }
 
-// Ubah data karyawan massal (updateEmployeeBulk, bisa async di backend).
-const bulkUpdateOpen = ref(false);
-
-function handleBulkUpdated() {
-  refetch();
+// Ubah data karyawan massal → halaman tersendiri (banyak section).
+function goBulkUpdate() {
+  router.push({ name: "karyawan-ubah-massal" });
 }
 
 // Hapus: tampung target lalu konfirmasi dulu sebelum eksekusi.
@@ -217,7 +214,7 @@ async function handleResend() {
         @export="exportOpen = true"
         @import="importOpen = true"
         @bulk-email="bulkEmailOpen = true"
-        @bulk-update="bulkUpdateOpen = true"
+        @bulk-update="goBulkUpdate"
       />
     </div>
 
@@ -283,12 +280,6 @@ async function handleResend() {
   <BulkChangeEmailModal
     v-model:open="bulkEmailOpen"
     @changed="handleBulkEmailChanged"
-  />
-
-  <!-- Modal ubah data karyawan massal -->
-  <BulkUpdateEmployeeModal
-    v-model:open="bulkUpdateOpen"
-    @updated="handleBulkUpdated"
   />
 
   <!-- Konfirmasi hapus karyawan -->
