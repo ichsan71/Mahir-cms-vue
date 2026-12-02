@@ -24,3 +24,58 @@ export const EDIT_EMPLOYEE_TAX_INFO = gql`
     }
   }
 `;
+
+// Ringkasan info pajak beberapa karyawan sekaligus (difilter `params.employeeIds`).
+// Dipakai section "Pajak" pada Ubah Massal untuk prefill & menentukan create vs
+// update per karyawan (1:1 → maksimal satu record per karyawan). `employee { id }`
+// untuk pemetaan per orang.
+export const LIST_EMPLOYEE_TAX_INFO_SUMMARY = gql`
+  query ListEmployeeTaxInfoSummary($params: EmployeeTaxInfoParams) {
+    listEmployeeTaxInfo(params: $params) {
+      data {
+        results {
+          id
+          npwp
+          npwpRegisteredDate
+          isNpwpActive
+          ptkpStatus
+          taxMethod
+          ptkpDependents
+          employee {
+            id
+          }
+        }
+      }
+    }
+  }
+`;
+
+// Buat info pajak untuk BANYAK karyawan sekaligus. `items` = daftar
+// EmployeeTaxInfoInput (employeeId wajib + field pajak opsional). `notifyEmail`
+// opsional (bisa async). Respons { count, queued, requestId, results }.
+export const CREATE_EMPLOYEE_TAX_INFO_BULK = gql`
+  mutation CreateEmployeeTaxInfoBulk($items: [EmployeeTaxInfoInput!]!, $notifyEmail: String) {
+    createEmployeeTaxInfoBulk(items: $items, notifyEmail: $notifyEmail) {
+      data {
+        count
+        queued
+        requestId
+      }
+    }
+  }
+`;
+
+// Ubah info pajak BANYAK record sekaligus. `items` = daftar
+// EmployeeTaxInfoBulkUpdateInput (wajib `id` = id record; field lain opsional →
+// yang dikirim yang diubah).
+export const UPDATE_EMPLOYEE_TAX_INFO_BULK = gql`
+  mutation UpdateEmployeeTaxInfoBulk($items: [EmployeeTaxInfoBulkUpdateInput!]!, $notifyEmail: String) {
+    updateEmployeeTaxInfoBulk(items: $items, notifyEmail: $notifyEmail) {
+      data {
+        count
+        queued
+        requestId
+      }
+    }
+  }
+`;

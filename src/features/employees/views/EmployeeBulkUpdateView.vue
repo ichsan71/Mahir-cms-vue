@@ -10,6 +10,11 @@ import {
   UserIcon,
   ShieldCheckIcon,
   BanknotesIcon,
+  BuildingLibraryIcon,
+  IdentificationIcon,
+  DocumentTextIcon,
+  LifebuoyIcon,
+  UsersIcon,
 } from "@heroicons/vue/24/outline";
 import SearchableSelect from "@/shared/components/SearchableSelect.vue";
 import { useAuthStore } from "@/features/auth/stores/auth.store";
@@ -18,6 +23,11 @@ import { useEmployeeBulkSearch } from "../composables/useEmployeeBulkSearch";
 import BulkEmployeeFieldsSection from "../components/bulk/BulkEmployeeFieldsSection.vue";
 import BulkAccessSection from "../components/bulk/BulkAccessSection.vue";
 import BulkSalarySection from "../components/bulk/BulkSalarySection.vue";
+import BulkBankAccountSection from "../components/bulk/BulkBankAccountSection.vue";
+import BulkBpjsSection from "../components/bulk/BulkBpjsSection.vue";
+import BulkTaxInfoSection from "../components/bulk/BulkTaxInfoSection.vue";
+import BulkEmergencyContactSection from "../components/bulk/BulkEmergencyContactSection.vue";
+import BulkFamilyMemberSection from "../components/bulk/BulkFamilyMemberSection.vue";
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -62,6 +72,46 @@ const SECTIONS = computed(() =>
       icon: markRaw(BanknotesIcon),
       comp: markRaw(BulkSalarySection),
       allowed: auth.can(PERM.SALARY_CREATE_BULK),
+    },
+    {
+      key: "bank",
+      label: "Rekening Bank",
+      desc: "Rekening per karyawan",
+      icon: markRaw(BuildingLibraryIcon),
+      comp: markRaw(BulkBankAccountSection),
+      allowed: auth.can(PERM.BANK_CREATE_BULK) || auth.can(PERM.BANK_UPDATE_BULK),
+    },
+    {
+      key: "bpjs",
+      label: "BPJS",
+      desc: "Kesehatan & Ketenagakerjaan",
+      icon: markRaw(IdentificationIcon),
+      comp: markRaw(BulkBpjsSection),
+      allowed: auth.can(PERM.BPJS_CREATE_BULK) || auth.can(PERM.BPJS_UPDATE_BULK),
+    },
+    {
+      key: "tax",
+      label: "Pajak",
+      desc: "NPWP & status PTKP",
+      icon: markRaw(DocumentTextIcon),
+      comp: markRaw(BulkTaxInfoSection),
+      allowed: auth.can(PERM.TAX_CREATE_BULK) || auth.can(PERM.TAX_UPDATE_BULK),
+    },
+    {
+      key: "emergency",
+      label: "Kontak Darurat",
+      desc: "Kontak per karyawan",
+      icon: markRaw(LifebuoyIcon),
+      comp: markRaw(BulkEmergencyContactSection),
+      allowed: auth.can(PERM.EMERGENCY_CREATE_BULK) || auth.can(PERM.EMERGENCY_UPDATE_BULK),
+    },
+    {
+      key: "family",
+      label: "Keluarga",
+      desc: "Anggota per karyawan",
+      icon: markRaw(UsersIcon),
+      comp: markRaw(BulkFamilyMemberSection),
+      allowed: auth.can(PERM.FAMILY_CREATE_BULK) || auth.can(PERM.FAMILY_UPDATE_BULK),
     },
   ].filter((s) => s.allowed),
 );
@@ -142,7 +192,7 @@ function goBack() {
       </nav>
 
       <!-- Konten section aktif -->
-      <div class="rounded-2xl border border-mahir-border bg-white p-6">
+      <div class="min-w-0 rounded-2xl border border-mahir-border bg-white p-6">
         <keep-alive>
           <component
             :is="activeSection.comp"

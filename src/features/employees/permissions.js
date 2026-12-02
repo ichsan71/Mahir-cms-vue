@@ -50,25 +50,40 @@ export const PERM = {
   BANK_CREATE: "createEmployeeBankAccount",
   BANK_EDIT: "editEmployeeBankAccount",
   BANK_DELETE: "deleteEmployeeBankAccount",
+  // Rekening bank BANYAK karyawan sekaligus (halaman Ubah Massal → section Rekening Bank).
+  BANK_CREATE_BULK: "createEmployeeBankAccountBulk",
+  BANK_UPDATE_BULK: "updateEmployeeBankAccountBulk",
   // BPJS (tab BPJS di detail karyawan) — data 1:1 per karyawan.
   BPJS_LIST: "listEmployeeBpjs",
   BPJS_CREATE: "createEmployeeBpjs",
   BPJS_EDIT: "editEmployeeBpjs",
+  // BPJS BANYAK karyawan sekaligus (halaman Ubah Massal → section BPJS).
+  BPJS_CREATE_BULK: "createEmployeeBpjsBulk",
+  BPJS_UPDATE_BULK: "updateEmployeeBpjsBulk",
   // Info pajak (tab Pajak di detail karyawan) — data 1:1 per karyawan.
   TAX_LIST: "listEmployeeTaxInfo",
   TAX_CREATE: "createEmployeeTaxInfo",
   TAX_EDIT: "editEmployeeTaxInfo",
   TAX_DELETE: "deleteEmployeeTaxInfo",
+  // Info pajak BANYAK karyawan sekaligus (halaman Ubah Massal → section Pajak).
+  TAX_CREATE_BULK: "createEmployeeTaxInfoBulk",
+  TAX_UPDATE_BULK: "updateEmployeeTaxInfoBulk",
   // Kontak darurat (tab Kontak Darurat di detail karyawan).
   EMERGENCY_LIST: "listEmployeeEmergencyContact",
   EMERGENCY_CREATE: "createEmployeeEmergencyContact",
   EMERGENCY_EDIT: "editEmployeeEmergencyContact",
   EMERGENCY_DELETE: "deleteEmployeeEmergencyContact",
+  // Kontak darurat BANYAK karyawan sekaligus (halaman Ubah Massal → section Kontak Darurat).
+  EMERGENCY_CREATE_BULK: "createEmployeeEmergencyContactBulk",
+  EMERGENCY_UPDATE_BULK: "updateEmployeeEmergencyContactBulk",
   // Anggota keluarga (tab Keluarga di detail karyawan).
   FAMILY_LIST: "listEmployeeFamilyMember",
   FAMILY_CREATE: "createEmployeeFamilyMember",
   FAMILY_EDIT: "editEmployeeFamilyMember",
   FAMILY_DELETE: "deleteEmployeeFamilyMember",
+  // Anggota keluarga BANYAK karyawan sekaligus (halaman Ubah Massal → section Keluarga).
+  FAMILY_CREATE_BULK: "createEmployeeFamilyMemberBulk",
+  FAMILY_UPDATE_BULK: "updateEmployeeFamilyMemberBulk",
   // Kehadiran (tab Kehadiran di detail karyawan): melihat riwayat & set/edit manual.
   ATTENDANCE_LIST: "listAttendance",
   ATTENDANCE_SET_MANUAL: "setManualAttendance",

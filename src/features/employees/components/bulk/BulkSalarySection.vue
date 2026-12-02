@@ -58,10 +58,24 @@ const currentSalaryRows = computed(() =>
     return { id: p.id, name: p.name, salary: d.salary, active: d.active };
   }),
 );
-// Punya struktur AKTIF → komponen ditambahkan ke struktur itu (update).
-// Tidak punya struktur aktif (walau punya yang lama/tidak aktif) → dibuatkan baru.
-const updateTargets = computed(() => currentSalaryRows.value.filter((r) => r.active));
-const createTargets = computed(() => currentSalaryRows.value.filter((r) => !r.active));
+// Mode aksi:
+//  'add' = tambah komponen ke struktur AKTIF yang ada (karyawan tanpa struktur
+//          aktif tetap dibuatkan baru). GAGAL bila struktur terkunci periode
+//          payroll yang sudah submitted/finalized (backend menolak edit).
+//  'new' = buat struktur effective-dated BARU untuk SEMUA karyawan terpilih
+//          (tak ada update) — selalu aman, dipakai saat struktur aktif terkunci
+//          atau memang ingin memulai periode gaji baru.
+const mode = ref("add");
+const updateTargets = computed(() =>
+  mode.value === "new" ? [] : currentSalaryRows.value.filter((r) => r.active),
+);
+const createTargets = computed(() =>
+  mode.value === "new"
+    ? currentSalaryRows.value
+    : currentSalaryRows.value.filter((r) => !r.active),
+);
+// Apakah baris ini akan DIBUATKAN struktur baru (bukan ditambah ke struktur aktif).
+const willCreate = (row) => mode.value === "new" || !row.active;
 // Karyawan yang punya struktur TAPI tidak aktif (lama/lewat) — untuk info.
 const inactiveOnlyCount = computed(
   () => currentSalaryRows.value.filter((r) => !r.active && r.salary).length,
@@ -115,6 +129,24 @@ const estimatedTotal = computed(() =>
   validComponents.value.reduce((sum, c) => (Number.isFinite(c.value) ? sum + c.value : sum), 0),
 );
 
+// Konflik tipe (hanya relevan di mode 'add' / update): komponen baru yang tipenya
+// SUDAH ADA di struktur aktif karyawan — backend tak bisa menambah ganda (unique
+// constraint), jadi komponen itu akan dilewati. Dipakai untuk peringatan di UI.
+const typeConflicts = computed(() => {
+  if (mode.value === "new") return [];
+  const newTypeIds = validComponents.value.map((c) => c.componentTypeId);
+  if (!newTypeIds.length) return [];
+  const out = [];
+  for (const r of updateTargets.value) {
+    const existing = new Set(
+      (r.salary.components ?? []).map((c) => Number(c.componentType?.id)).filter(Boolean),
+    );
+    const dup = newTypeIds.filter((id) => existing.has(id)).length;
+    if (dup) out.push({ name: r.name, count: dup });
+  }
+  return out;
+});
+
 // ── Submit ──────────────────────────────────────────────────────────────────
 const notifyEmail = ref("");
 
@@ -142,24 +174,22 @@ async function onApply() {
     components: newComps,
   }));
 
-  // Karyawan sudah punya struktur → ubah record existing (updateEmployeeSalaryBulk).
-  // Komponen lama DIPERTAHANKAN + ditambah yang baru (merge per componentTypeId;
-  // nilai baru menimpa bila tipe komponennya sama). Field struktur lain tak diubah.
-  const updateItems = updateTargets.value.map((r) => {
-    const byType = new Map();
-    for (const c of r.salary.components ?? []) {
-      const ctid = Number(c.componentType?.id);
-      if (ctid) {
-        byType.set(ctid, {
-          componentTypeId: ctid,
-          value: Number(c.value),
-          notes: c.notes?.trim?.() || null,
-        });
-      }
-    }
-    for (const c of newComps) byType.set(c.componentTypeId, c);
-    return { id: Number(r.salary.id), components: [...byType.values()] };
-  });
+  // Karyawan sudah punya struktur AKTIF → TAMBAH komponen baru ke record itu
+  // (updateEmployeeSalaryBulk). PENTING: backend meng-INSERT komponen yang dikirim
+  // (bukan replace) & ada unique constraint (salary, componentType) → JANGAN kirim
+  // ulang komponen lama (duplikat → error "uniq_salary_component_per_type"). Kirim
+  // HANYA komponen baru yang TIPE-nya belum ada di struktur itu; tipe yang sudah ada
+  // dilewati (dipantau via `typeConflicts`). Karyawan yang tak ada komponen baru utk
+  // ditambah dibuang dari daftar. Field struktur lain tak diubah.
+  const updateItems = updateTargets.value
+    .map((r) => {
+      const existingTypes = new Set(
+        (r.salary.components ?? []).map((c) => Number(c.componentType?.id)).filter(Boolean),
+      );
+      const toAdd = newComps.filter((c) => !existingTypes.has(c.componentTypeId));
+      return { id: Number(r.salary.id), components: toAdd };
+    })
+    .filter((it) => it.components.length > 0);
 
   const result = await applyBulk({ createItems, updateItems, notifyEmail: notifyEmail.value });
   if (result) {
@@ -184,21 +214,61 @@ const subHeadCls = "text-[11px] font-semibold uppercase tracking-wider text-slat
 
 <template>
   <div class="space-y-6">
-    <p class="flex items-start gap-1.5 text-[12px] text-slate-500">
-      <BanknotesIcon class="mt-0.5 h-4 w-4 flex-none text-slate-400" />
-      Isi komponen gaji di bawah, lalu Terapkan. Apa yang terjadi pada tiap karyawan ditandai di daftar
-      <b class="mx-1 font-semibold text-slate-600">"Struktur gaji saat ini"</b>: dibuatkan struktur baru, atau
-      komponen ditambahkan ke struktur aktif yang sudah ada.
-    </p>
+    <div class="flex items-start gap-3 rounded-xl border border-mahir-border bg-mahir-primary-soft/40 px-4 py-3">
+      <span class="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-mahir-primary-soft text-mahir-primary">
+        <BanknotesIcon class="h-5 w-5" />
+      </span>
+      <div class="space-y-1 text-[12.5px] leading-relaxed">
+        <p class="text-slate-600">
+          Pilih <b class="font-semibold text-slate-700">mode</b>, isi komponen gaji, lalu <b class="font-semibold text-slate-700">Terapkan</b>.
+          Tiap karyawan diberi tanda aksi di daftar <b class="font-semibold text-slate-700">"Struktur gaji saat ini"</b> — dibuatkan struktur baru, atau komponen ditambahkan ke struktur aktifnya.
+        </p>
+        <p class="text-slate-500">
+          Menambah ke struktur aktif hanya untuk tipe komponen yang <b class="font-semibold text-slate-600">belum ada</b>. Untuk mengubah nilai komponen yang sudah ada, edit struktur gaji karyawan itu langsung.
+        </p>
+      </div>
+    </div>
+
+    <!-- Mode aksi: tambah ke struktur aktif vs buat struktur baru untuk semua -->
+    <div v-if="picked.length">
+      <h4 :class="subHeadCls">Mode</h4>
+      <div class="mt-2 inline-flex rounded-lg border border-mahir-border bg-slate-50 p-0.5">
+        <button
+          type="button"
+          class="rounded-md px-3.5 py-1.5 text-[13px] font-medium transition"
+          :class="mode === 'add' ? 'bg-white text-mahir-primary shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+          @click="mode = 'add'"
+        >
+          Tambah ke struktur aktif
+        </button>
+        <button
+          type="button"
+          class="rounded-md px-3.5 py-1.5 text-[13px] font-medium transition"
+          :class="mode === 'new' ? 'bg-white text-mahir-primary shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+          @click="mode = 'new'"
+        >
+          Buat struktur baru
+        </button>
+      </div>
+      <p class="mt-2 text-[12px] leading-relaxed text-slate-500">
+        <template v-if="mode === 'add'">
+          Komponen ditambahkan ke struktur <b class="font-semibold text-slate-600">aktif</b> yang ada; karyawan tanpa struktur aktif tetap dibuatkan baru.
+          <span class="text-amber-600">Akan gagal bila struktur terkunci periode payroll yang sudah final — pakai "Buat struktur baru".</span>
+        </template>
+        <template v-else>
+          Semua karyawan terpilih dibuatkan struktur <b class="font-semibold text-slate-600">baru</b> dengan tanggal berlaku di bawah — aman untuk struktur yang terkunci payroll final.
+        </template>
+      </p>
+    </div>
 
     <!-- Kondisi awal: struktur gaji karyawan terpilih (aktif & tidak aktif) -->
     <div v-if="picked.length">
       <div class="mb-2 flex items-center gap-2">
-        <label :class="labelCls" class="mb-0">Struktur gaji saat ini</label>
+        <h4 :class="subHeadCls">Struktur gaji saat ini</h4>
         <ArrowPathIcon v-if="salaryLoading" class="h-3.5 w-3.5 animate-spin text-slate-300" />
       </div>
       <div
-        v-if="inactiveOnlyCount"
+        v-if="inactiveOnlyCount && mode === 'add'"
         class="mb-2 flex items-start gap-2 rounded-xl border border-mahir-border bg-slate-50 px-3.5 py-2.5 text-[12.5px] text-slate-600"
       >
         <ExclamationTriangleIcon class="mt-0.5 h-4 w-4 flex-none text-slate-400" />
@@ -220,9 +290,9 @@ const subHeadCls = "text-[11px] font-semibold uppercase tracking-wider text-slat
             <!-- Tanda aksi yang akan dilakukan -->
             <span
               class="ml-auto inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold"
-              :class="row.active ? 'bg-sky-50 text-sky-600' : 'bg-mahir-primary-soft/70 text-mahir-primary'"
+              :class="willCreate(row) ? 'bg-mahir-primary-soft/70 text-mahir-primary' : 'bg-sky-50 text-sky-600'"
             >
-              {{ row.active ? '→ komponen ditambahkan' : '→ struktur baru dibuat' }}
+              {{ willCreate(row) ? '→ struktur baru dibuat' : '→ komponen ditambahkan' }}
             </span>
           </div>
           <!-- Komponen gaji struktur yang ditampilkan -->
@@ -265,14 +335,18 @@ const subHeadCls = "text-[11px] font-semibold uppercase tracking-wider text-slat
           <label :class="labelCls">Metode Pembayaran</label>
           <input v-model="form.paymentMethod" type="text" placeholder="mis. Transfer Bank" :class="fieldCls" />
         </div>
-        <div class="flex items-center gap-2 pt-6">
-          <input id="bulk-salary-active" v-model="form.isActive" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-mahir-primary focus:ring-mahir-primary" />
-          <label for="bulk-salary-active" class="text-sm font-medium text-slate-700">Jadikan struktur aktif</label>
-        </div>
         <div class="md:col-span-2">
           <label :class="labelCls">Catatan</label>
           <textarea v-model="form.notes" rows="2" placeholder="Opsional" :class="fieldCls"></textarea>
         </div>
+        <label
+          for="bulk-salary-active"
+          class="md:col-span-2 flex cursor-pointer items-center gap-2.5 rounded-lg border border-mahir-border px-3 py-2.5"
+        >
+          <input id="bulk-salary-active" v-model="form.isActive" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-mahir-primary focus:ring-mahir-primary" />
+          <span class="text-sm font-medium text-slate-700">Jadikan struktur aktif</span>
+          <span class="text-[12px] text-slate-400">— struktur ini dipakai untuk perhitungan gaji berjalan</span>
+        </label>
       </div>
     </div>
 
@@ -329,6 +403,18 @@ const subHeadCls = "text-[11px] font-semibold uppercase tracking-wider text-slat
       >
         <PlusIcon class="h-4 w-4" /> Tambah komponen
       </button>
+    </div>
+
+    <!-- Peringatan: tipe komponen sudah ada di struktur aktif (akan dilewati) -->
+    <div
+      v-if="typeConflicts.length"
+      class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12.5px] text-amber-800"
+    >
+      <ExclamationTriangleIcon class="mt-0.5 h-4 w-4 flex-none text-amber-500" />
+      <span>
+        Sebagian komponen tipenya <b>sudah ada</b> di struktur aktif
+        <b>{{ typeConflicts.map((c) => c.name).join(", ") }}</b> — komponen itu <b>dilewati</b> (tak bisa ditambah ganda ke struktur yang sama). Untuk mengubah nilainya, edit struktur gaji karyawan tersebut langsung, atau pakai mode "Buat struktur baru".
+      </span>
     </div>
 
     <!-- Notifikasi + aksi -->

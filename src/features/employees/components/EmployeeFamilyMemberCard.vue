@@ -17,6 +17,7 @@ import BaseModal from "@/shared/components/BaseModal.vue";
 import ConfirmDialog from "@/shared/components/ConfirmDialog.vue";
 import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { useToastStore } from "@/stores/toast.store";
+import { useEnumChoices } from "@/shared/composables/useEnumChoices";
 import { formatDate } from "@/shared/utils/format";
 import { PERM } from "../permissions";
 import {
@@ -47,6 +48,13 @@ const GENDERS = [
 function genderLabel(value) {
   if (!value) return "";
   return GENDERS.find((g) => g.value === value)?.label ?? value;
+}
+// Hubungan keluarga dari enum backend (employeeChoices grup FAMILY_RELATIONSHIP).
+// options [{ value: nama enum (dikirim ke backend), label: teks tampilan }].
+const { options: relationshipOptions } = useEnumChoices("FAMILY_RELATIONSHIP");
+function relationshipLabel(value) {
+  if (!value) return "";
+  return relationshipOptions.value.find((o) => o.value === value)?.label ?? value;
 }
 
 // ── Daftar anggota keluarga ──────────────────────────────────────────────────
@@ -264,7 +272,7 @@ const labelCls = "mb-1 block text-sm font-medium text-slate-700";
             <div>
               <div class="flex items-center gap-2">
                 <span class="text-sm font-semibold text-slate-800">{{ m.name }}</span>
-                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">{{ m.relationship }}</span>
+                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">{{ relationshipLabel(m.relationship) }}</span>
                 <span
                   v-if="m.isDependent"
                   class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-600"
@@ -350,7 +358,10 @@ const labelCls = "mb-1 block text-sm font-medium text-slate-700";
         </div>
         <div>
           <label :class="labelCls">Hubungan *</label>
-          <input v-model="form.relationship" type="text" required :class="fieldCls" placeholder="mis. Anak, Istri, Suami" />
+          <select v-model="form.relationship" required :class="fieldCls">
+            <option value="">—</option>
+            <option v-for="o in relationshipOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+          </select>
         </div>
         <div>
           <label :class="labelCls">Tanggal Lahir</label>
