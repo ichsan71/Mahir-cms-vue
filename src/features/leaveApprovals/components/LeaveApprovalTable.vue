@@ -5,12 +5,18 @@ import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { PERM } from "../permissions";
 import { CalendarDaysIcon, PaperClipIcon, UserCircleIcon, CheckIcon, XMarkIcon } from "@heroicons/vue/24/outline";
 
+import { isLeaveApprovalActionable } from "../utils/selectable";
+
 defineProps({
   approvals: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
+  // Tampilkan kolom checkbox seleksi massal (biasanya = punya izin approve/reject many).
+  selectable: { type: Boolean, default: false },
+  // Set id baris LeaveApproval yang sedang terpilih.
+  selected: { type: Object, default: () => new Set() },
 });
 
-const emit = defineEmits(["approve", "reject"]);
+const emit = defineEmits(["approve", "reject", "toggle"]);
 
 const auth = useAuthStore();
 
@@ -55,7 +61,23 @@ function accent(s) {
         v-for="row in approvals"
         :key="row.id"
         class="group flex items-stretch gap-3.5 overflow-hidden rounded-xl border border-mahir-border bg-white p-3.5 transition hover:border-mahir-primary/40 hover:shadow-sm"
+        :class="selectable && selected.has(row.id) ? 'border-mahir-primary/50 bg-mahir-primary/5' : ''"
       >
+        <!-- Checkbox seleksi massal (hanya baris yang masih bisa ditindak) -->
+        <label
+          v-if="selectable && isLeaveApprovalActionable(row)"
+          class="flex flex-shrink-0 items-center"
+        >
+          <input
+            type="checkbox"
+            class="h-4 w-4 rounded border-mahir-border text-mahir-primary focus:ring-mahir-primary"
+            :checked="selected.has(row.id)"
+            @change="emit('toggle', row.id)"
+          />
+        </label>
+        <!-- Placeholder agar baris tak layak tetap sejajar saat mode seleksi aktif -->
+        <span v-else-if="selectable" class="w-4 flex-shrink-0"></span>
+
         <!-- Aksen status -->
         <span class="w-1 flex-shrink-0 rounded-full" :class="accent(row.status)"></span>
 

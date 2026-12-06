@@ -11,6 +11,8 @@ export const PERM = {
   DELETE: "deleteLeaveAtWorkHour",
   APPROVE: "approveLeaveAtWorkHour",
   REJECT: "rejectLeaveAtWorkHour",
+  APPROVE_MANY: "approveLeaveAtWorkHourMany",
+  REJECT_MANY: "rejectLeaveAtWorkHourMany",
   // Daftar tugas persetujuan (tab Persetujuan).
   APPROVAL_LIST: "listLeaveAtWorkHourApproval",
 };

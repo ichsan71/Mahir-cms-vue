@@ -3,7 +3,7 @@
 //  • Pengajuan   : izin milik akun login (self); Ajukan + Batalkan.
 //  • Persetujuan : tugas persetujuan (listLeaveAtWorkHourApproval by approverId);
 //                  Setujui/Tolak memakai id BARIS approval (bukan id izin).
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import { useLeaveAtWorkHours } from "../composables/useLeaveAtWorkHours";
 import { useLeaveAtWorkHourApprovals } from "../composables/useLeaveAtWorkHourApprovals";
 import { useLeaveAtWorkHourForm } from "../composables/useLeaveAtWorkHourForm";
@@ -54,11 +54,22 @@ const {
   loading: apprLoading,
   refetch: refetchApprovals,
   status: apprStatus,
+  pageSize: apprPageSize,
   nextPage: apprNextPage,
   prevPage: apprPrevPage,
 } = useLeaveAtWorkHourApprovals();
 
-const { createLeave, editLeave, submit, approve, reject, remove, loading: saving } = useLeaveAtWorkHourForm();
+const {
+  createLeave,
+  editLeave,
+  submit,
+  approve,
+  reject,
+  approveMany,
+  rejectMany,
+  remove,
+  loading: saving,
+} = useLeaveAtWorkHourForm();
 const { runStep, loading: steppingSaving } = useLeaveAtWorkHourSteps();
 
 const canCreate = computed(() => auth.can(PERM.CREATE));
@@ -67,6 +78,9 @@ const canSubmit = computed(() => auth.can(PERM.SUBMIT));
 const canDelete = computed(() => auth.can(PERM.DELETE));
 const canApprove = computed(() => auth.can(PERM.APPROVE));
 const canReject = computed(() => auth.can(PERM.REJECT));
+const canApproveMany = computed(() => auth.can(PERM.APPROVE_MANY));
+const canRejectMany = computed(() => auth.can(PERM.REJECT_MANY));
+const canBulk = computed(() => canApproveMany.value || canRejectMany.value);
 const canViewApprovals = computed(() => auth.can(PERM.APPROVAL_LIST));
 
 const tabs = computed(() => [
@@ -133,6 +147,34 @@ function isApprovalActionable(row) {
   return row?.status === "PENDING" && row?.leaveAtWorkHour?.status === "PENDING";
 }
 
+// ── Seleksi massal tab Persetujuan (hanya baris yang masih bisa ditindak) ─────
+const selected = ref(new Set());
+const selectableRows = computed(() => apprItems.value.filter((r) => isApprovalActionable(r)));
+const selectedCount = computed(() => selected.value.size);
+const allSelected = computed(
+  () => selectableRows.value.length > 0 && selectableRows.value.every((r) => selected.value.has(r.id)),
+);
+
+function toggleSelect(id) {
+  const s = new Set(selected.value);
+  s.has(id) ? s.delete(id) : s.add(id);
+  selected.value = s;
+}
+function toggleSelectAll() {
+  selected.value = allSelected.value ? new Set() : new Set(selectableRows.value.map((r) => r.id));
+}
+
+// Buang id terpilih yang tak lagi ada / tak lagi layak saat data berubah
+// (ganti halaman, refetch, ubah filter status).
+watch(apprItems, () => {
+  const valid = new Set(selectableRows.value.map((r) => r.id));
+  const next = new Set([...selected.value].filter((id) => valid.has(id)));
+  if (next.size !== selected.value.size) selected.value = next;
+});
+
+// Pilihan jumlah baris per halaman (tab Persetujuan).
+const PAGE_SIZES = [10, 30, 50, 100];
+
 const STATUS_FILTERS = [
   { value: "", label: "Semua status" },
   { value: "DRAFT", label: "Draft" },
@@ -179,10 +221,17 @@ async function handleSave({ input, id, send }) {
 
 // ── Setujui / Tolak / Batalkan ───────────────────────────────────────────────
 const confirmOpen = ref(false);
-const action = ref(null); // 'approve' | 'reject' | 'delete'
+const action = ref(null); // 'approve' | 'reject' | 'delete' | 'submit'
 const target = ref(null); // baris izin (delete) atau baris approval (approve/reject)
+const bulk = ref(false); // true = aksi massal terhadap `selected`
 
 const confirmMeta = computed(() => {
+  // Mode massal: hanya approve/reject, pesan berbasis jumlah terpilih.
+  if (bulk.value) {
+    if (action.value === "approve")
+      return { title: "Setujui Terpilih", message: `Setujui ${selectedCount.value} izin terpilih?`, text: "Ya, Setujui" };
+    return { title: "Tolak Terpilih", message: `Tolak ${selectedCount.value} izin terpilih?`, text: "Ya, Tolak" };
+  }
   // approve/reject: target = baris approval (punya .leaveAtWorkHour).
   // delete/submit: target = baris izin itu sendiri.
   const izin = ["delete", "submit"].includes(action.value) ? target.value : target.value?.leaveAtWorkHour;
@@ -204,22 +253,38 @@ const confirmMeta = computed(() => {
 
 function openAction(type, row) {
   action.value = type;
+  bulk.value = false;
   target.value = row;
+  confirmOpen.value = true;
+}
+function openBulk(type) {
+  if (!selectedCount.value) return;
+  action.value = type;
+  bulk.value = true;
+  target.value = null;
   confirmOpen.value = true;
 }
 
 async function handleConfirm() {
-  if (!target.value) return;
   let ok = false;
-  // approve/reject: id = id BARIS approval; delete: id = id izin.
-  if (action.value === "approve") ok = await approve(target.value.id);
-  else if (action.value === "reject") ok = await reject(target.value.id);
-  else if (action.value === "submit") ok = await submit(target.value.id);
-  else if (action.value === "delete") ok = await remove(target.value.id);
+  if (bulk.value) {
+    const ids = [...selected.value];
+    const res = action.value === "approve" ? await approveMany(ids) : await rejectMany(ids);
+    ok = !!res;
+    if (ok) selected.value = new Set();
+  } else {
+    if (!target.value) return;
+    // approve/reject: id = id BARIS approval; delete: id = id izin.
+    if (action.value === "approve") ok = await approve(target.value.id);
+    else if (action.value === "reject") ok = await reject(target.value.id);
+    else if (action.value === "submit") ok = await submit(target.value.id);
+    else if (action.value === "delete") ok = await remove(target.value.id);
+  }
   if (ok) {
     confirmOpen.value = false;
     target.value = null;
     action.value = null;
+    bulk.value = false;
     refetchMine();
     refetchApprovals();
   }
@@ -600,17 +665,63 @@ async function handleStepSubmit(payload) {
 
     <!-- ══════════ TAB PERSETUJUAN ══════════ -->
     <template v-else-if="tab === 'persetujuan'">
-      <div class="flex items-center justify-between px-5 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
         <span class="text-sm text-slate-500">{{ apprPagination.count }} tugas persetujuan</span>
-        <select
-          v-model="apprStatus"
-          class="rounded-lg border border-mahir-border px-3 py-1.5 text-sm focus:border-mahir-primary focus:outline-none focus:ring-1 focus:ring-mahir-primary"
-        >
-          <option v-for="f in STATUS_FILTERS" :key="f.value" :value="f.value">{{ f.label }}</option>
-        </select>
+        <div class="flex flex-wrap items-center gap-2">
+          <select
+            v-model="apprStatus"
+            class="rounded-lg border border-mahir-border px-3 py-1.5 text-sm focus:border-mahir-primary focus:outline-none focus:ring-1 focus:ring-mahir-primary"
+          >
+            <option v-for="f in STATUS_FILTERS" :key="f.value" :value="f.value">{{ f.label }}</option>
+          </select>
+          <label class="flex items-center gap-1.5 text-[13px] text-mahir-muted">
+            Tampilkan
+            <select
+              v-model.number="apprPageSize"
+              class="rounded-lg border border-mahir-border px-2 py-1.5 text-sm text-slate-700 focus:border-mahir-primary focus:outline-none focus:ring-1 focus:ring-mahir-primary"
+            >
+              <option v-for="n in PAGE_SIZES" :key="n" :value="n">{{ n }}</option>
+            </select>
+          </label>
+        </div>
       </div>
 
-      <div class="px-5 pb-4">
+      <!-- Bar aksi massal -->
+      <div
+        v-if="canBulk && selectableRows.length"
+        class="flex flex-wrap items-center justify-between gap-3 border-y border-mahir-border bg-mahir-primary/5 px-5 py-2.5"
+      >
+        <label class="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-slate-700">
+          <input
+            type="checkbox"
+            class="h-4 w-4 rounded border-mahir-border text-mahir-primary focus:ring-mahir-primary"
+            :checked="allSelected"
+            @change="toggleSelectAll"
+          />
+          <span v-if="selectedCount">{{ selectedCount }} izin terpilih</span>
+          <span v-else>Pilih semua ({{ selectableRows.length }})</span>
+        </label>
+        <div v-if="selectedCount" class="flex items-center gap-2">
+          <button
+            v-if="canRejectMany"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-mahir-danger/30 px-3 py-1.5 text-sm font-semibold text-mahir-danger hover:bg-mahir-danger-soft"
+            @click="openBulk('reject')"
+          >
+            <XMarkIcon class="h-4 w-4" /> Tolak
+          </button>
+          <button
+            v-if="canApproveMany"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg bg-mahir-success px-3 py-1.5 text-sm font-semibold text-white hover:bg-mahir-success/90"
+            @click="openBulk('approve')"
+          >
+            <CheckIcon class="h-4 w-4" /> Setujui
+          </button>
+        </div>
+      </div>
+
+      <div class="px-5 pb-4 pt-4">
         <div v-if="apprLoading && !apprItems.length" class="py-10 text-center text-slate-400">
           <ArrowPathIcon class="mx-auto h-5 w-5 animate-spin" />
         </div>
@@ -623,7 +734,23 @@ async function handleStepSubmit(payload) {
             v-for="row in apprItems"
             :key="row.id"
             class="group flex items-stretch gap-3.5 overflow-hidden rounded-xl border border-mahir-border bg-white p-3.5 transition hover:border-mahir-primary/40 hover:shadow-sm"
+            :class="canBulk && selected.has(row.id) ? 'border-mahir-primary/50 bg-mahir-primary/5' : ''"
           >
+            <!-- Checkbox seleksi massal (hanya baris yang masih bisa ditindak) -->
+            <label
+              v-if="canBulk && isApprovalActionable(row)"
+              class="flex flex-shrink-0 items-center"
+            >
+              <input
+                type="checkbox"
+                class="h-4 w-4 rounded border-mahir-border text-mahir-primary focus:ring-mahir-primary"
+                :checked="selected.has(row.id)"
+                @change="toggleSelect(row.id)"
+              />
+            </label>
+            <!-- Placeholder agar baris tak layak tetap sejajar saat mode seleksi aktif -->
+            <span v-else-if="canBulk" class="w-4 flex-shrink-0"></span>
+
             <!-- Aksen status -->
             <span class="w-1 flex-shrink-0 rounded-full" :class="accent(row.status)"></span>
 

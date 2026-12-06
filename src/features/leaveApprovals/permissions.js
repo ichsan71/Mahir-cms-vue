@@ -6,4 +6,6 @@ export const PERM = {
   LIST: "listLeaveApproval",
   APPROVE: "approveLeave",
   REJECT: "rejectLeave",
+  APPROVE_MANY: "approveLeaveMany",
+  REJECT_MANY: "rejectLeaveMany",
 };

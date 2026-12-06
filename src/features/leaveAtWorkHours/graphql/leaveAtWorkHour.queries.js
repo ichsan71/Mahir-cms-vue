@@ -193,6 +193,39 @@ export const REJECT_LEAVE_AT_WORK_HOUR = gql`
   }
 `;
 
+// Setujui banyak izin sekaligus. `ids` = daftar id baris LeaveAtWorkHourApproval.
+// Hasil: count (berhasil), queued (diproses async), failed [{id, error}].
+export const APPROVE_LEAVE_AT_WORK_HOUR_MANY = gql`
+  mutation ApproveLeaveAtWorkHourMany($ids: [Int!]!, $remark: String) {
+    approveLeaveAtWorkHourMany(ids: $ids, remark: $remark) {
+      data {
+        count
+        queued
+        failed {
+          id
+          error
+        }
+      }
+    }
+  }
+`;
+
+// Tolak banyak izin sekaligus. `ids` = daftar id baris LeaveAtWorkHourApproval.
+export const REJECT_LEAVE_AT_WORK_HOUR_MANY = gql`
+  mutation RejectLeaveAtWorkHourMany($ids: [Int!]!, $remark: String) {
+    rejectLeaveAtWorkHourMany(ids: $ids, remark: $remark) {
+      data {
+        count
+        queued
+        failed {
+          id
+          error
+        }
+      }
+    }
+  }
+`;
+
 // Hapus izin (soft delete). Dipakai pembuat untuk membatalkan izinnya sendiri.
 export const DELETE_LEAVE_AT_WORK_HOUR = gql`
   mutation DeleteLeaveAtWorkHour($id: Int!, $hard: Boolean!) {

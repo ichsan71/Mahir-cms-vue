@@ -65,3 +65,36 @@ export const REJECT_LEAVE = gql`
     }
   }
 `;
+
+// Setujui banyak cuti sekaligus. `ids` = daftar id baris LeaveApproval.
+// Hasil: count (berhasil), queued (diproses async), results, failed [{id, error}].
+export const APPROVE_LEAVE_MANY = gql`
+  mutation ApproveLeaveMany($ids: [Int!]!, $remark: String) {
+    approveLeaveMany(ids: $ids, remark: $remark) {
+      data {
+        count
+        queued
+        failed {
+          id
+          error
+        }
+      }
+    }
+  }
+`;
+
+// Tolak banyak cuti sekaligus. `ids` = daftar id baris LeaveApproval.
+export const REJECT_LEAVE_MANY = gql`
+  mutation RejectLeaveMany($ids: [Int!]!, $remark: String) {
+    rejectLeaveMany(ids: $ids, remark: $remark) {
+      data {
+        count
+        queued
+        failed {
+          id
+          error
+        }
+      }
+    }
+  }
+`;

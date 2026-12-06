@@ -6,6 +6,8 @@ import {
   SUBMIT_LEAVE_AT_WORK_HOUR,
   APPROVE_LEAVE_AT_WORK_HOUR,
   REJECT_LEAVE_AT_WORK_HOUR,
+  APPROVE_LEAVE_AT_WORK_HOUR_MANY,
+  REJECT_LEAVE_AT_WORK_HOUR_MANY,
   DELETE_LEAVE_AT_WORK_HOUR,
 } from "../graphql/leaveAtWorkHour.queries";
 import { useToastStore } from "@/stores/toast.store";
@@ -26,6 +28,8 @@ export function useLeaveAtWorkHourForm() {
   const { mutate: submitMut } = useMutation(SUBMIT_LEAVE_AT_WORK_HOUR);
   const { mutate: approveMut } = useMutation(APPROVE_LEAVE_AT_WORK_HOUR);
   const { mutate: rejectMut } = useMutation(REJECT_LEAVE_AT_WORK_HOUR);
+  const { mutate: approveManyMut } = useMutation(APPROVE_LEAVE_AT_WORK_HOUR_MANY);
+  const { mutate: rejectManyMut } = useMutation(REJECT_LEAVE_AT_WORK_HOUR_MANY);
   const { mutate: deleteMut } = useMutation(DELETE_LEAVE_AT_WORK_HOUR);
 
   async function createLeave(input) {
@@ -107,6 +111,50 @@ export function useLeaveAtWorkHourForm() {
     }
   }
 
+  // Ringkas hasil massal (LeaveAtWorkHourApprovalBulkApprovalResult) jadi toast +
+  // nilai balik. `verb` = "disetujui" | "ditolak".
+  function reportBulk(data, verb) {
+    if (!data) return null;
+    const n = data.count ?? 0;
+    if (data.queued) {
+      toast.success(`Permintaan ${verb} sedang diproses di latar belakang.`);
+    } else {
+      toast.success(`${n} izin ${verb}`);
+    }
+    if (data.failed?.length) {
+      toast.error(`${data.failed.length} izin gagal: ${data.failed[0].error}`);
+    }
+    return data;
+  }
+
+  async function approveMany(ids, remark = null) {
+    loading.value = true;
+    try {
+      const res = await approveManyMut({ ids: ids.map(Number), remark: remark || null });
+      if (res?.errors?.length) throw new Error(res.errors[0].message);
+      return reportBulk(res?.data?.approveLeaveAtWorkHourMany?.data, "disetujui");
+    } catch (e) {
+      toast.error(cleanMessage(e) || "Gagal menyetujui izin terpilih. Coba lagi.");
+      return null;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  async function rejectMany(ids, remark = null) {
+    loading.value = true;
+    try {
+      const res = await rejectManyMut({ ids: ids.map(Number), remark: remark || null });
+      if (res?.errors?.length) throw new Error(res.errors[0].message);
+      return reportBulk(res?.data?.rejectLeaveAtWorkHourMany?.data, "ditolak");
+    } catch (e) {
+      toast.error(cleanMessage(e) || "Gagal menolak izin terpilih. Coba lagi.");
+      return null;
+    } finally {
+      loading.value = false;
+    }
+  }
+
   async function remove(id) {
     loading.value = true;
     try {
@@ -122,5 +170,5 @@ export function useLeaveAtWorkHourForm() {
     }
   }
 
-  return { createLeave, editLeave, submit, approve, reject, remove, loading };
+  return { createLeave, editLeave, submit, approve, reject, approveMany, rejectMany, remove, loading };
 }

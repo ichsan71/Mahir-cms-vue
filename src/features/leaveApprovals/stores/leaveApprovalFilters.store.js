@@ -1,6 +1,9 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 
+// Pilihan jumlah baris per halaman untuk tab Persetujuan.
+export const PAGE_SIZES = [10, 30, 50, 100];
+
 // State filter & pagination persetujuan cuti — selaras dengan LeaveApprovalParams.
 export const useLeaveApprovalFiltersStore = defineStore("leaveApprovalFilters", () => {
   const search = ref("");

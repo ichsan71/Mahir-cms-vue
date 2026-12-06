@@ -1,6 +1,11 @@
 import { ref } from "vue";
 import { useMutation } from "@vue/apollo-composable";
-import { APPROVE_LEAVE, REJECT_LEAVE } from "../graphql/leaveApproval.queries";
+import {
+  APPROVE_LEAVE,
+  REJECT_LEAVE,
+  APPROVE_LEAVE_MANY,
+  REJECT_LEAVE_MANY,
+} from "../graphql/leaveApproval.queries";
 import { useToastStore } from "@/stores/toast.store";
 
 // Bersihkan prefix teknis dari pesan error GraphQL/Apollo.
@@ -22,6 +27,8 @@ export function useLeaveApprovalActions() {
 
   const { mutate: approveMut } = useMutation(APPROVE_LEAVE);
   const { mutate: rejectMut } = useMutation(REJECT_LEAVE);
+  const { mutate: approveManyMut } = useMutation(APPROVE_LEAVE_MANY);
+  const { mutate: rejectManyMut } = useMutation(REJECT_LEAVE_MANY);
 
   async function approveLeave(approvalId) {
     error.value = "";
@@ -59,5 +66,59 @@ export function useLeaveApprovalActions() {
     }
   }
 
-  return { approveLeave, rejectLeave, error, loading };
+  // Ringkas hasil massal (LeaveApprovalBulkApprovalResult) jadi toast + nilai balik.
+  // `verb` = "disetujui" | "ditolak".
+  function reportBulk(data, verb) {
+    if (!data) return null;
+    const n = data.count ?? 0;
+    if (data.queued) {
+      toast.success(`Permintaan ${verb} sedang diproses di latar belakang.`);
+    } else {
+      toast.success(`${n} pengajuan cuti ${verb}`);
+    }
+    if (data.failed?.length) {
+      toast.error(`${data.failed.length} pengajuan gagal: ${data.failed[0].error}`);
+    }
+    return data;
+  }
+
+  async function approveLeaveMany(approvalIds, remark = null) {
+    error.value = "";
+    loading.value = true;
+    try {
+      const res = await approveManyMut({
+        ids: approvalIds.map(Number),
+        remark: remark?.trim() || null,
+      });
+      if (res?.errors?.length) throw new Error(res.errors[0].message);
+      return reportBulk(res?.data?.approveLeaveMany?.data, "disetujui");
+    } catch (e) {
+      error.value = cleanMessage(e) || "Gagal menyetujui cuti terpilih. Coba lagi.";
+      toast.error(error.value);
+      return null;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  async function rejectLeaveMany(approvalIds, remark = null) {
+    error.value = "";
+    loading.value = true;
+    try {
+      const res = await rejectManyMut({
+        ids: approvalIds.map(Number),
+        remark: remark?.trim() || null,
+      });
+      if (res?.errors?.length) throw new Error(res.errors[0].message);
+      return reportBulk(res?.data?.rejectLeaveMany?.data, "ditolak");
+    } catch (e) {
+      error.value = cleanMessage(e) || "Gagal menolak cuti terpilih. Coba lagi.";
+      toast.error(error.value);
+      return null;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  return { approveLeave, rejectLeave, approveLeaveMany, rejectLeaveMany, error, loading };
 }
