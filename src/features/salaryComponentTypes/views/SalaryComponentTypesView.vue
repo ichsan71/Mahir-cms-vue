@@ -5,15 +5,27 @@ import { useSalaryComponentTypeForm } from "../composables/useSalaryComponentTyp
 import SalaryComponentTypeToolbar from "../components/SalaryComponentTypeToolbar.vue";
 import SalaryComponentTypeTable from "../components/SalaryComponentTypeTable.vue";
 import SalaryComponentTypeFormModal from "../components/SalaryComponentTypeFormModal.vue";
+import SalaryComponentTypeBulkModal from "../components/SalaryComponentTypeBulkModal.vue";
+import SalaryComponentTypeBulkEditModal from "../components/SalaryComponentTypeBulkEditModal.vue";
 import ConfirmDialog from "@/shared/components/ConfirmDialog.vue";
 
 const { componentTypes, pagination, loading, nextPage, prevPage, refetch } = useSalaryComponentTypes();
-const { createComponentType, editComponentType, deleteComponentType, loading: saving } =
-  useSalaryComponentTypeForm();
+const {
+  createComponentType,
+  editComponentType,
+  deleteComponentType,
+  createComponentTypeBulk,
+  updateComponentTypeBulk,
+  loading: saving,
+} = useSalaryComponentTypeForm();
 
 const modalOpen = ref(false);
 // Komponen yang sedang diubah (diprefill langsung dari baris list).
 const editing = ref(null);
+
+// Modal tambah massal (row-builder) & ubah massal (field toggle).
+const bulkModalOpen = ref(false);
+const bulkEditModalOpen = ref(false);
 
 function openAdd() {
   editing.value = null;
@@ -29,6 +41,22 @@ async function handleSave({ id, input }) {
   const result = id ? await editComponentType(id, input) : await createComponentType(input);
   if (result) {
     modalOpen.value = false;
+    refetch();
+  }
+}
+
+async function handleBulkSave({ items }) {
+  const result = await createComponentTypeBulk(items);
+  if (result) {
+    bulkModalOpen.value = false;
+    refetch();
+  }
+}
+
+async function handleBulkEditSave({ items }) {
+  const result = await updateComponentTypeBulk(items);
+  if (result) {
+    bulkEditModalOpen.value = false;
     refetch();
   }
 }
@@ -73,7 +101,11 @@ async function handleDelete() {
         Daftar Komponen
         <span class="ml-1 text-[13px] font-normal text-slate-400">{{ pagination.count }}</span>
       </h2>
-      <SalaryComponentTypeToolbar @add="openAdd" />
+      <SalaryComponentTypeToolbar
+        @add="openAdd"
+        @add-bulk="bulkModalOpen = true"
+        @edit-bulk="bulkEditModalOpen = true"
+      />
     </div>
 
     <SalaryComponentTypeTable
@@ -118,6 +150,12 @@ async function handleDelete() {
     :component-type="editing"
     @save="handleSave"
   />
+
+  <!-- Modal tambah massal (row-builder) -->
+  <SalaryComponentTypeBulkModal v-model:open="bulkModalOpen" :saving="saving" @save="handleBulkSave" />
+
+  <!-- Modal ubah massal (pilih komponen → ubah field tertentu) -->
+  <SalaryComponentTypeBulkEditModal v-model:open="bulkEditModalOpen" :saving="saving" @save="handleBulkEditSave" />
 
   <!-- Konfirmasi hapus komponen -->
   <ConfirmDialog

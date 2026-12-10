@@ -7,4 +7,6 @@ export const PERM = {
   CREATE: "createPayrollMandatoryApprover",
   EDIT: "editPayrollMandatoryApprover",
   DELETE: "deletePayrollMandatoryApprover",
+  CREATE_BULK: "createPayrollMandatoryApproverBulk",
+  UPDATE_BULK: "updatePayrollMandatoryApproverBulk",
 };

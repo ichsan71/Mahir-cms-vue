@@ -17,6 +17,7 @@ export const LIST_LEAVE = gql`
           startDate
           endDate
           totalDays
+          halfDay
           reason
           status
           attachment
@@ -65,7 +66,9 @@ export const CANCEL_LEAVE = gql`
 `;
 
 // Ajukan cuti baru. `input` (LeaveInput): employeeId, leaveTypeId, startDate,
-// endDate, totalDays, reason, status (LeaveStatusChoices), attachment (file).
+// endDate, totalDays, halfDay (LeaveHalfDayChoices: BEFORE_BREAK/AFTER_BREAK —
+// separuh hari sebelum/sesudah istirahat), reason, status (LeaveStatusChoices),
+// attachment (file).
 export const CREATE_LEAVE = gql`
   mutation CreateLeave($input: LeaveInput!) {
     createLeave(input: $input) {
@@ -73,6 +76,7 @@ export const CREATE_LEAVE = gql`
         id
         startDate
         endDate
+        halfDay
         reason
         leaveType {
           name

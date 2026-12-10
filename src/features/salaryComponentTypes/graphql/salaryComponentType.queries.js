@@ -61,3 +61,31 @@ export const DELETE_SALARY_COMPONENT_TYPE = gql`
     }
   }
 `;
+
+// Tambah banyak komponen sekaligus. `items` = daftar SalaryComponentTypeInput.
+// Hasil: { count, queued, requestId }.
+export const CREATE_SALARY_COMPONENT_TYPE_BULK = gql`
+  mutation CreateSalaryComponentTypeBulk($items: [SalaryComponentTypeInput!]!, $notifyEmail: String) {
+    createSalaryComponentTypeBulk(items: $items, notifyEmail: $notifyEmail) {
+      data {
+        count
+        queued
+        requestId
+      }
+    }
+  }
+`;
+
+// Ubah banyak komponen sekaligus. `items` = daftar SalaryComponentTypeBulkUpdateInput
+// (tiap item wajib `id`; field lain opsional — hanya yang diisi yang diubah).
+export const UPDATE_SALARY_COMPONENT_TYPE_BULK = gql`
+  mutation UpdateSalaryComponentTypeBulk($items: [SalaryComponentTypeBulkUpdateInput!]!, $notifyEmail: String) {
+    updateSalaryComponentTypeBulk(items: $items, notifyEmail: $notifyEmail) {
+      data {
+        count
+        queued
+        requestId
+      }
+    }
+  }
+`;

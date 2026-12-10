@@ -8,4 +8,6 @@ export const PERM = {
   CREATE: "createSalaryComponentType",
   EDIT: "editSalaryComponentType",
   DELETE: "deleteSalaryComponentType",
+  CREATE_BULK: "createSalaryComponentTypeBulk",
+  UPDATE_BULK: "updateSalaryComponentTypeBulk",
 };

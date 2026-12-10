@@ -55,6 +55,7 @@ const navItems = [
       { to: "/kalender-tahunan", icon: CalendarDaysIcon, label: "Kalender Tahunan", permissions: ["listHoliday"] },
       { to: "/komponen-penggajian", icon: BanknotesIcon, label: "Komponen Penggajian", permissions: ["listSalaryComponentType"] },
       { to: "/approver-penggajian", icon: ShieldCheckIcon, label: "Approver Penggajian", permissions: ["listPayrollMandatoryApprover"] },
+      { to: "/aturan-lembur", icon: ClockIcon, label: "Aturan Lembur", permissions: ["listOvertimeRule"] },
       { to: "/karyawan", icon: IdentificationIcon, label: "Karyawan", permissions: ["listEmployee"] },
     ],
   },
@@ -63,6 +64,7 @@ const navItems = [
   // `permissions` (mis. Penggajian → permissions: ["payrolls"]) agar permission-based.
   { to: "/kehadiran", icon: CalendarDaysIcon, label: "Kehadiran", permissions: ["listAttendance"] },
   { to: "/cuti", icon: DocumentTextIcon, label: "Cuti & Izin", permissions: ["listLeave", "listLeaveApproval", "listLeaveAtWorkHour", "listLeaveBalance", "listLeaveBalanceTransaction"] },
+  { to: "/lembur", icon: ClockIcon, label: "Lembur", permissions: ["listOvertime", "listOvertimeApproval"] },
   { to: "/pengumuman", icon: MegaphoneIcon, label: "Pengumuman", permissions: ["listAnnouncement"] },
   { to: "/penggajian", icon: BanknotesIcon, label: "Penggajian", permissions: ["listPayslip", "listPayslipApproval", "listEmployeeSalaryDeduction"] },
   { to: "/changelog", icon: ClipboardDocumentListIcon, label: "Changelog" },

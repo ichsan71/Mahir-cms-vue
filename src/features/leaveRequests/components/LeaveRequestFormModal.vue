@@ -7,6 +7,7 @@ import SearchableSelect from "@/shared/components/SearchableSelect.vue";
 import LeaveDateRangeCalendar from "./LeaveDateRangeCalendar.vue";
 import { useWorkCalendar } from "../composables/useWorkCalendar";
 import { useLeaveTypeSearch } from "@/features/leaveTypes/composables/useLeaveTypeSearch";
+import { useEnumChoices } from "@/shared/composables/useEnumChoices";
 import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { formatDate } from "@/shared/utils/format";
 import { validateFile, ATTACHMENT_MIME, ATTACHMENT_ACCEPT, ATTACHMENT_HINT, MB } from "@/shared/utils/validateUpload";
@@ -31,11 +32,15 @@ const { options: leaveTypeOptions, loading: leaveTypeLoading, setSearch: setLeav
 });
 const leaveTypeSelected = ref(null);
 
+// Pilihan separuh hari (LeaveHalfDayChoices: BEFORE_BREAK / AFTER_BREAK) dari enum backend.
+const { options: halfDayOptions } = useEnumChoices("LEAVE_HALF_DAY");
+
 const blank = () => ({
   leaveTypeId: "",
   startDate: "",
   endDate: "",
   reason: "",
+  halfDay: "", // "" = sehari penuh / tidak dispesifikasikan
 });
 
 const form = ref(blank());
@@ -64,6 +69,18 @@ watch(
 // Aturan cuti mengizinkan setengah hari bila ADA rule dgn allowHalfDay true →
 // tiap hari dihitung 0,5 (otomatis, tanpa pilihan manual).
 const allowHalfDay = computed(() => (selectedType.value?.rules ?? []).some((r) => r.allowHalfDay));
+
+// Separuh hari hanya relevan utk tipe cuti setengah hari, dan pilihannya pasti
+// salah satu dari dua (sebelum/sesudah istirahat) — jadi default ke opsi pertama.
+// Dikosongkan kembali bila tipe cuti tak mengizinkan separuh hari.
+watch(
+  [allowHalfDay, halfDayOptions],
+  ([ok, opts]) => {
+    if (!ok) form.value.halfDay = "";
+    else if (!form.value.halfDay && opts?.length) form.value.halfDay = opts[0].value;
+  },
+  { immediate: true },
+);
 
 function fillForm() {
   form.value = blank();
@@ -155,6 +172,8 @@ function onSubmit(send) {
     startDate: f.startDate || null,
     endDate: f.endDate || null,
     totalDays: totalDays.value > 0 ? totalDays.value : null,
+    // Separuh hari hanya relevan bila tipe cuti mengizinkannya.
+    halfDay: allowHalfDay.value ? f.halfDay || null : null,
     reason: f.reason?.trim() || null,
     // Status selalu draft saat pengajuan dibuat; pengiriman lewat submit terpisah.
     status: "DRAFT",
@@ -240,6 +259,17 @@ const labelCls = "mb-1 block text-sm font-medium text-slate-700";
           Tipe cuti ini dihitung setengah hari (0,5 per hari kerja).
         </p>
         <p v-if="errors.totalDays" class="mt-1 text-xs text-rose-500">{{ errors.totalDays }}</p>
+      </div>
+
+      <!-- Separuh hari: sebelum/sesudah jam istirahat (hanya utk tipe cuti setengah hari) -->
+      <div v-if="allowHalfDay" class="md:col-span-2">
+        <label :class="labelCls">Separuh Hari *</label>
+        <select v-model="form.halfDay" :class="fieldCls">
+          <option v-for="o in halfDayOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+        </select>
+        <p class="mt-1 text-xs text-slate-400">
+          Pilih bagian hari: sebelum atau sesudah jam istirahat.
+        </p>
       </div>
 
       <div class="md:col-span-2">

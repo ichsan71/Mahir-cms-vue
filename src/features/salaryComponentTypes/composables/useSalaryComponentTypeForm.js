@@ -4,6 +4,8 @@ import {
   CREATE_SALARY_COMPONENT_TYPE,
   EDIT_SALARY_COMPONENT_TYPE,
   DELETE_SALARY_COMPONENT_TYPE,
+  CREATE_SALARY_COMPONENT_TYPE_BULK,
+  UPDATE_SALARY_COMPONENT_TYPE_BULK,
   LIST_SALARY_COMPONENT_TYPE,
 } from "../graphql/salaryComponentType.queries";
 import { useToastStore } from "@/stores/toast.store";
@@ -29,6 +31,8 @@ export function useSalaryComponentTypeForm() {
   const { mutate: createMut } = useMutation(CREATE_SALARY_COMPONENT_TYPE, { refetchQueries, awaitRefetchQueries: true });
   const { mutate: editMut } = useMutation(EDIT_SALARY_COMPONENT_TYPE, { refetchQueries, awaitRefetchQueries: true });
   const { mutate: deleteMut } = useMutation(DELETE_SALARY_COMPONENT_TYPE, { refetchQueries, awaitRefetchQueries: true });
+  const { mutate: createBulkMut } = useMutation(CREATE_SALARY_COMPONENT_TYPE_BULK, { refetchQueries, awaitRefetchQueries: true });
+  const { mutate: updateBulkMut } = useMutation(UPDATE_SALARY_COMPONENT_TYPE_BULK, { refetchQueries, awaitRefetchQueries: true });
 
   async function createComponentType(input) {
     error.value = "";
@@ -86,5 +90,55 @@ export function useSalaryComponentTypeForm() {
     }
   }
 
-  return { createComponentType, editComponentType, deleteComponentType, error, loading };
+  // Tambah banyak komponen sekaligus. `items` = daftar SalaryComponentTypeInput.
+  async function createComponentTypeBulk(items, notifyEmail = null) {
+    error.value = "";
+    loading.value = true;
+    try {
+      const res = await createBulkMut({ items, notifyEmail: notifyEmail?.trim() || null });
+      if (res?.errors?.length) throw new Error(res.errors[0].message);
+      const data = res?.data?.createSalaryComponentTypeBulk?.data;
+      if (!data) throw new Error("Gagal menambah komponen massal");
+      if (data.queued) toast.success("Permintaan sedang diproses di latar belakang.");
+      else toast.success(`${data.count ?? 0} komponen berhasil ditambahkan`);
+      return data;
+    } catch (e) {
+      error.value = cleanMessage(e) || "Gagal menambah komponen massal. Coba lagi.";
+      toast.error(error.value);
+      return null;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  // Ubah banyak komponen sekaligus. `items` = daftar SalaryComponentTypeBulkUpdateInput (wajib id).
+  async function updateComponentTypeBulk(items, notifyEmail = null) {
+    error.value = "";
+    loading.value = true;
+    try {
+      const res = await updateBulkMut({ items, notifyEmail: notifyEmail?.trim() || null });
+      if (res?.errors?.length) throw new Error(res.errors[0].message);
+      const data = res?.data?.updateSalaryComponentTypeBulk?.data;
+      if (!data) throw new Error("Gagal mengubah komponen massal");
+      if (data.queued) toast.success("Permintaan sedang diproses di latar belakang.");
+      else toast.success(`${data.count ?? 0} komponen berhasil diperbarui`);
+      return data;
+    } catch (e) {
+      error.value = cleanMessage(e) || "Gagal mengubah komponen massal. Coba lagi.";
+      toast.error(error.value);
+      return null;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  return {
+    createComponentType,
+    editComponentType,
+    deleteComponentType,
+    createComponentTypeBulk,
+    updateComponentTypeBulk,
+    error,
+    loading,
+  };
 }

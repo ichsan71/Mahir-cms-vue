@@ -66,3 +66,31 @@ export const DELETE_PAYROLL_MANDATORY_APPROVER = gql`
     }
   }
 `;
+
+// Tambah banyak approver wajib sekaligus. `items` = daftar PayrollMandatoryApproverInput.
+// Hasil: { count, queued, requestId }.
+export const CREATE_PAYROLL_MANDATORY_APPROVER_BULK = gql`
+  mutation CreatePayrollMandatoryApproverBulk($items: [PayrollMandatoryApproverInput!]!, $notifyEmail: String) {
+    createPayrollMandatoryApproverBulk(items: $items, notifyEmail: $notifyEmail) {
+      data {
+        count
+        queued
+        requestId
+      }
+    }
+  }
+`;
+
+// Ubah banyak approver wajib sekaligus. `items` = daftar PayrollMandatoryApproverBulkUpdateInput
+// (tiap item wajib `id`; field lain opsional — hanya yang diisi yang diubah).
+export const UPDATE_PAYROLL_MANDATORY_APPROVER_BULK = gql`
+  mutation UpdatePayrollMandatoryApproverBulk($items: [PayrollMandatoryApproverBulkUpdateInput!]!, $notifyEmail: String) {
+    updatePayrollMandatoryApproverBulk(items: $items, notifyEmail: $notifyEmail) {
+      data {
+        count
+        queued
+        requestId
+      }
+    }
+  }
+`;

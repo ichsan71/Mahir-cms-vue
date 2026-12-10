@@ -4,9 +4,9 @@ import { useSalaryComponentTypeFiltersStore } from "../stores/salaryComponentTyp
 import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { PERM } from "../permissions";
 import { CATEGORIES } from "../constants";
-import { MagnifyingGlassIcon, PlusIcon } from "@heroicons/vue/24/outline";
+import { MagnifyingGlassIcon, PlusIcon, Square2StackIcon, PencilSquareIcon } from "@heroicons/vue/24/outline";
 
-const emit = defineEmits(["add"]);
+const emit = defineEmits(["add", "add-bulk", "edit-bulk"]);
 
 const auth = useAuthStore();
 const filters = useSalaryComponentTypeFiltersStore();
@@ -50,6 +50,22 @@ const fieldCls =
       <option value="">Semua kategori</option>
       <option v-for="c in CATEGORIES" :key="c.value" :value="c.value">{{ c.label }}</option>
     </select>
+
+    <button
+      v-if="auth.can(PERM.UPDATE_BULK)"
+      class="flex items-center gap-1.5 rounded-lg border border-mahir-border px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+      @click="emit('edit-bulk')"
+    >
+      <PencilSquareIcon class="h-4 w-4" /> Ubah Massal
+    </button>
+
+    <button
+      v-if="auth.can(PERM.CREATE_BULK)"
+      class="flex items-center gap-1.5 rounded-lg border border-mahir-border px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+      @click="emit('add-bulk')"
+    >
+      <Square2StackIcon class="h-4 w-4" /> Tambah Massal
+    </button>
 
     <button
       v-if="auth.can(PERM.CREATE)"

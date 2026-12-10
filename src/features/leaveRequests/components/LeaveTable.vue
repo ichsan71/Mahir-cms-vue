@@ -74,6 +74,15 @@ function pendingNames(row) {
     .map((a) => a.approver?.fullName || "—")
     .join(", ");
 }
+
+// Label separuh hari (LeaveHalfDayChoices) → teks Indonesia.
+const HALF_DAY_LABEL = {
+  BEFORE_BREAK: "Sebelum istirahat",
+  AFTER_BREAK: "Sesudah istirahat",
+};
+function halfDayLabel(v) {
+  return HALF_DAY_LABEL[v] || null;
+}
 </script>
 
 <template>
@@ -116,6 +125,13 @@ function pendingNames(row) {
             </span>
             <span class="text-slate-300">·</span>
             <span>{{ row.totalDays ?? "—" }} hari</span>
+            <template v-if="halfDayLabel(row.halfDay)">
+              <span class="text-slate-300">·</span>
+              <span
+                class="rounded-full bg-mahir-primary-soft px-2 py-0.5 text-[11px] font-semibold text-mahir-primary"
+                >½ hari · {{ halfDayLabel(row.halfDay) }}</span
+              >
+            </template>
           </div>
           <p v-if="row.reason" class="mt-0.5 line-clamp-1 text-[12.5px] text-slate-400">{{ row.reason }}</p>
 

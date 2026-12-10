@@ -5,14 +5,21 @@ import { usePayrollMandatoryApproverForm } from "../composables/usePayrollMandat
 import PayrollMandatoryApproverToolbar from "../components/PayrollMandatoryApproverToolbar.vue";
 import PayrollMandatoryApproverTable from "../components/PayrollMandatoryApproverTable.vue";
 import PayrollMandatoryApproverFormModal from "../components/PayrollMandatoryApproverFormModal.vue";
+import PayrollMandatoryApproverBulkModal from "../components/PayrollMandatoryApproverBulkModal.vue";
+import PayrollMandatoryApproverBulkEditModal from "../components/PayrollMandatoryApproverBulkEditModal.vue";
 import ConfirmDialog from "@/shared/components/ConfirmDialog.vue";
 
 const { approvers, pagination, loading, nextPage, prevPage, refetch } = usePayrollMandatoryApprovers();
-const { createApprover, editApprover, deleteApprover, loading: saving } = usePayrollMandatoryApproverForm();
+const { createApprover, editApprover, deleteApprover, createApproverBulk, updateApproverBulk, loading: saving } =
+  usePayrollMandatoryApproverForm();
 
 const modalOpen = ref(false);
 // Baris yang sedang diubah (prefill dari list). null = mode tambah.
 const editing = ref(null);
+
+// Modal tambah massal (rantai approver) & ubah massal (field toggle).
+const bulkModalOpen = ref(false);
+const bulkEditModalOpen = ref(false);
 
 function openAdd() {
   editing.value = null;
@@ -28,6 +35,22 @@ async function handleSave({ id, input }) {
   const result = id ? await editApprover(id, input) : await createApprover(input);
   if (result) {
     modalOpen.value = false;
+    refetch();
+  }
+}
+
+async function handleBulkSave({ items }) {
+  const result = await createApproverBulk(items);
+  if (result) {
+    bulkModalOpen.value = false;
+    refetch();
+  }
+}
+
+async function handleBulkEditSave({ items }) {
+  const result = await updateApproverBulk(items);
+  if (result) {
+    bulkEditModalOpen.value = false;
     refetch();
   }
 }
@@ -75,7 +98,11 @@ async function handleDelete() {
         Approver Wajib
         <span class="ml-1 text-[13px] font-normal text-slate-400">{{ pagination.count }}</span>
       </h2>
-      <PayrollMandatoryApproverToolbar @add="openAdd" />
+      <PayrollMandatoryApproverToolbar
+        @add="openAdd"
+        @add-bulk="bulkModalOpen = true"
+        @edit-bulk="bulkEditModalOpen = true"
+      />
     </div>
 
     <PayrollMandatoryApproverTable
@@ -120,6 +147,12 @@ async function handleDelete() {
     :approver="editing"
     @save="handleSave"
   />
+
+  <!-- Modal tambah massal (rantai approver utk 1 perusahaan/unit) -->
+  <PayrollMandatoryApproverBulkModal v-model:open="bulkModalOpen" :saving="saving" @save="handleBulkSave" />
+
+  <!-- Modal ubah massal (pilih approver → ubah field tertentu) -->
+  <PayrollMandatoryApproverBulkEditModal v-model:open="bulkEditModalOpen" :saving="saving" @save="handleBulkEditSave" />
 
   <!-- Konfirmasi hapus -->
   <ConfirmDialog

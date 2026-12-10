@@ -4,6 +4,8 @@ import {
   CREATE_PAYROLL_MANDATORY_APPROVER,
   EDIT_PAYROLL_MANDATORY_APPROVER,
   DELETE_PAYROLL_MANDATORY_APPROVER,
+  CREATE_PAYROLL_MANDATORY_APPROVER_BULK,
+  UPDATE_PAYROLL_MANDATORY_APPROVER_BULK,
   LIST_PAYROLL_MANDATORY_APPROVER,
 } from "../graphql/payrollMandatoryApprover.queries";
 import { useToastStore } from "@/stores/toast.store";
@@ -29,6 +31,8 @@ export function usePayrollMandatoryApproverForm() {
   const { mutate: createMut } = useMutation(CREATE_PAYROLL_MANDATORY_APPROVER, { refetchQueries, awaitRefetchQueries: true });
   const { mutate: editMut } = useMutation(EDIT_PAYROLL_MANDATORY_APPROVER, { refetchQueries, awaitRefetchQueries: true });
   const { mutate: deleteMut } = useMutation(DELETE_PAYROLL_MANDATORY_APPROVER, { refetchQueries, awaitRefetchQueries: true });
+  const { mutate: createBulkMut } = useMutation(CREATE_PAYROLL_MANDATORY_APPROVER_BULK, { refetchQueries, awaitRefetchQueries: true });
+  const { mutate: updateBulkMut } = useMutation(UPDATE_PAYROLL_MANDATORY_APPROVER_BULK, { refetchQueries, awaitRefetchQueries: true });
 
   async function createApprover(input) {
     error.value = "";
@@ -86,5 +90,47 @@ export function usePayrollMandatoryApproverForm() {
     }
   }
 
-  return { createApprover, editApprover, deleteApprover, error, loading };
+  // Tambah banyak approver sekaligus. `items` = daftar PayrollMandatoryApproverInput.
+  async function createApproverBulk(items, notifyEmail = null) {
+    error.value = "";
+    loading.value = true;
+    try {
+      const res = await createBulkMut({ items, notifyEmail: notifyEmail?.trim() || null });
+      if (res?.errors?.length) throw new Error(res.errors[0].message);
+      const data = res?.data?.createPayrollMandatoryApproverBulk?.data;
+      if (!data) throw new Error("Gagal menambah approver massal");
+      if (data.queued) toast.success("Permintaan sedang diproses di latar belakang.");
+      else toast.success(`${data.count ?? 0} approver berhasil ditambahkan`);
+      return data;
+    } catch (e) {
+      error.value = cleanMessage(e) || "Gagal menambah approver massal. Coba lagi.";
+      toast.error(error.value);
+      return null;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  // Ubah banyak approver sekaligus. `items` = daftar PayrollMandatoryApproverBulkUpdateInput (wajib id).
+  async function updateApproverBulk(items, notifyEmail = null) {
+    error.value = "";
+    loading.value = true;
+    try {
+      const res = await updateBulkMut({ items, notifyEmail: notifyEmail?.trim() || null });
+      if (res?.errors?.length) throw new Error(res.errors[0].message);
+      const data = res?.data?.updatePayrollMandatoryApproverBulk?.data;
+      if (!data) throw new Error("Gagal mengubah approver massal");
+      if (data.queued) toast.success("Permintaan sedang diproses di latar belakang.");
+      else toast.success(`${data.count ?? 0} approver berhasil diperbarui`);
+      return data;
+    } catch (e) {
+      error.value = cleanMessage(e) || "Gagal mengubah approver massal. Coba lagi.";
+      toast.error(error.value);
+      return null;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  return { createApprover, editApprover, deleteApprover, createApproverBulk, updateApproverBulk, error, loading };
 }
