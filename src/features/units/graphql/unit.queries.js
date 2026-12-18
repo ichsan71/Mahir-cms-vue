@@ -7,6 +7,7 @@ export const LIST_UNIT = gql`
     listUnit(params: $params) {
       data {
         count
+        totalPages
         currentPage
         hasNext
         hasPrev

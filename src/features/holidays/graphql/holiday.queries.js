@@ -56,3 +56,31 @@ export const DELETE_HOLIDAY = gql`
     }
   }
 `;
+
+// Tambah banyak hari libur sekaligus. `items` = daftar HolidayInput
+// (date, name wajib; companyId opsional). Hasil: {count, queued, requestId}.
+export const CREATE_HOLIDAY_BULK = gql`
+  mutation CreateHolidayBulk($items: [HolidayInput!]!, $notifyEmail: String) {
+    createHolidayBulk(items: $items, notifyEmail: $notifyEmail) {
+      data {
+        count
+        queued
+        requestId
+      }
+    }
+  }
+`;
+
+// Ubah banyak hari libur sekaligus. `items` = daftar HolidayBulkUpdateInput
+// (tiap item wajib `id`; date/name/companyId opsional — hanya yang dikirim yang diubah).
+export const UPDATE_HOLIDAY_BULK = gql`
+  mutation UpdateHolidayBulk($items: [HolidayBulkUpdateInput!]!, $notifyEmail: String) {
+    updateHolidayBulk(items: $items, notifyEmail: $notifyEmail) {
+      data {
+        count
+        queued
+        requestId
+      }
+    }
+  }
+`;

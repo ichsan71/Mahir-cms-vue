@@ -2,8 +2,8 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 
 // State filter & pagination changelog — selaras dengan ChangeLogParams.
-// `search` = kata kunci; platform/changeType = nilai enum dari infraChoices
-// ("" = semua). appName dikunci ke "Mahir" di useChangelogs (tanpa filter).
+// `search` = kata kunci; platform/changeType = `value` dari changeLogChoices ("Fix", "Android")
+// ("" = semua). appName dikunci ke MAHIR di useChangelogs (tanpa filter).
 export const useChangelogFiltersStore = defineStore("changelogFilters", () => {
   const search = ref("");
   const platform = ref("");

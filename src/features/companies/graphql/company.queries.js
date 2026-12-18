@@ -7,6 +7,7 @@ export const LIST_COMPANY = gql`
     listCompany(params: $params) {
       data {
         count
+        totalPages
         currentPage
         hasNext
         hasPrev

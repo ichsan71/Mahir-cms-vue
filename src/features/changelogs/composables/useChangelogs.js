@@ -3,11 +3,14 @@ import { storeToRefs } from "pinia";
 import { useQuery } from "@vue/apollo-composable";
 import { LIST_CHANGELOG } from "../graphql/changelog.queries";
 import { useChangelogFiltersStore } from "../stores/changelogFilters.store";
+import { useMahirAppName } from "./useMahirAppName";
 
 // Layer logika changelog: daftar paginated (reaktif terhadap filter & halaman).
 export function useChangelogs() {
   const filters = useChangelogFiltersStore();
   const { search, platform, changeType, page, pageSize } = storeToRefs(filters);
+  // Hanya changelog aplikasi MAHIR (appName dari changeLogChoices APP_NAME).
+  const { appName, ready } = useMahirAppName();
 
   const { result, loading, refetch } = useQuery(
     LIST_CHANGELOG,
@@ -16,13 +19,12 @@ export function useChangelogs() {
         page: page.value || null,
         pageSize: pageSize.value || null,
         search: search.value?.trim() || null,
-        // appName dikunci ke "Mahir" (tanpa dropdown filter).
-        appName: "Mahir",
+        appName: appName.value,
         platform: platform.value || null,
         changeType: changeType.value || null,
       },
     }),
-    { fetchPolicy: "cache-and-network" },
+    () => ({ fetchPolicy: "cache-and-network", enabled: ready.value }),
   );
 
   const data = computed(() => result.value?.listChangeLog?.data ?? null);

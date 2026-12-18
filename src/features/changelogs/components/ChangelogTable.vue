@@ -1,23 +1,27 @@
 <script setup>
 import { formatDate } from "@/shared/utils/format";
-import { prettyEnum } from "@/shared/composables/useEnumChoices";
 import {
   DocumentTextIcon,
   TagIcon,
   DevicePhoneMobileIcon,
   PaperClipIcon,
   EyeIcon,
+  PencilSquareIcon,
+  TrashIcon,
 } from "@heroicons/vue/24/outline";
 
 defineProps({
   changelogs: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
+  canEdit: { type: Boolean, default: false },
+  canDelete: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["detail"]);
+const emit = defineEmits(["detail", "edit", "delete"]);
 
 function pretty(v) {
-  return v ? prettyEnum(v) : "—";
+  // Nilai tersimpan sudah teks tampilan ("Fix", "iOS", "Mahir") — tampilkan apa adanya.
+  return v || "—";
 }
 </script>
 
@@ -83,6 +87,22 @@ function pretty(v) {
             @click="emit('detail', row)"
           >
             <EyeIcon class="h-3.5 w-3.5" /> Detail
+          </button>
+          <button
+            v-if="canEdit"
+            class="flex h-7 w-7 items-center justify-center rounded-lg border border-mahir-border text-slate-500 hover:bg-slate-50 hover:text-mahir-primary"
+            title="Ubah"
+            @click="emit('edit', row)"
+          >
+            <PencilSquareIcon class="h-4 w-4" />
+          </button>
+          <button
+            v-if="canDelete"
+            class="flex h-7 w-7 items-center justify-center rounded-lg border border-mahir-border text-slate-500 hover:bg-red-50 hover:text-red-500"
+            title="Hapus"
+            @click="emit('delete', row)"
+          >
+            <TrashIcon class="h-4 w-4" />
           </button>
         </div>
       </div>

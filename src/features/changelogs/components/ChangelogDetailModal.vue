@@ -1,7 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted } from "vue";
 import { formatDate } from "@/shared/utils/format";
-import { prettyEnum } from "@/shared/composables/useEnumChoices";
 import { useChangelogDetail } from "../composables/useChangelogDetail";
 import { XMarkIcon, PaperClipIcon } from "@heroicons/vue/24/outline";
 
@@ -20,7 +19,8 @@ function close() {
   emit("update:open", false);
 }
 function pretty(v) {
-  return v ? prettyEnum(v) : "—";
+  // Nilai tersimpan sudah teks tampilan ("Fix", "iOS", "Mahir") — tampilkan apa adanya.
+  return v || "—";
 }
 // Nama berkas dari URL lampiran.
 function fileName(url) {

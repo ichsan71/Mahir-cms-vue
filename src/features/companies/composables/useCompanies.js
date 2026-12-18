@@ -30,7 +30,7 @@ export function useCompanies() {
     return {
       count,
       currentPage: data.value?.currentPage ?? page.value,
-      totalPages: Math.max(1, Math.ceil(count / size)),
+      totalPages: data.value?.totalPages ?? Math.max(1, Math.ceil(count / size)),
       hasNext: data.value?.hasNext ?? false,
       hasPrev: data.value?.hasPrev ?? false,
     };

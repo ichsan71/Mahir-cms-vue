@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch, onUnmounted } from "vue";
 import { useChangelogFiltersStore } from "../stores/changelogFilters.store";
-import { useInfraChoices } from "@/shared/composables/useInfraChoices";
+import { useChangeLogChoices } from "../composables/useChangeLogChoices";
 import { MagnifyingGlassIcon } from "@heroicons/vue/24/outline";
 
 const filters = useChangelogFiltersStore();
@@ -21,9 +21,9 @@ watch(
   },
 );
 
-// Pilihan filter dari infraChoices. appName dikunci ke "Mahir" (tanpa dropdown).
-const { options: changeTypeOptions, loading: changeTypeLoading } = useInfraChoices("CHANGE_TYPE");
-const { options: platformOptions, loading: platformLoading } = useInfraChoices("DEVICE_PLATFORM");
+// Pilihan filter dari changeLogChoices. appName dikunci ke MAHIR (tanpa dropdown).
+const { options: changeTypeOptions, loading: changeTypeLoading } = useChangeLogChoices("CHANGE_TYPE");
+const { options: platformOptions, loading: platformLoading } = useChangeLogChoices("PLATFORM");
 </script>
 
 <template>

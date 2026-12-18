@@ -9,4 +9,6 @@ export const PERM = {
   CREATE: "createHoliday",
   EDIT: "editHoliday",
   DELETE: "deleteHoliday",
+  CREATE_BULK: "createHolidayBulk",
+  UPDATE_BULK: "updateHolidayBulk",
 };

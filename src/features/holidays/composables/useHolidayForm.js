@@ -1,6 +1,12 @@
 import { ref } from "vue";
 import { useMutation } from "@vue/apollo-composable";
-import { CREATE_HOLIDAY, EDIT_HOLIDAY, DELETE_HOLIDAY } from "../graphql/holiday.queries";
+import {
+  CREATE_HOLIDAY,
+  EDIT_HOLIDAY,
+  DELETE_HOLIDAY,
+  CREATE_HOLIDAY_BULK,
+  UPDATE_HOLIDAY_BULK,
+} from "../graphql/holiday.queries";
 import { useToastStore } from "@/stores/toast.store";
 
 // Bersihkan prefix teknis dari pesan error GraphQL/Apollo.
@@ -24,6 +30,8 @@ export function useHolidayForm() {
   const { mutate: createMut } = useMutation(CREATE_HOLIDAY);
   const { mutate: editMut } = useMutation(EDIT_HOLIDAY);
   const { mutate: deleteMut } = useMutation(DELETE_HOLIDAY);
+  const { mutate: createBulkMut } = useMutation(CREATE_HOLIDAY_BULK);
+  const { mutate: updateBulkMut } = useMutation(UPDATE_HOLIDAY_BULK);
 
   async function createHoliday(input) {
     error.value = "";
@@ -81,5 +89,61 @@ export function useHolidayForm() {
     }
   }
 
-  return { createHoliday, editHoliday, deleteHoliday, error, loading };
+  // Tambah banyak hari libur sekaligus. `items` = daftar HolidayInput.
+  async function createHolidayBulk(items, notifyEmail = null) {
+    error.value = "";
+    loading.value = true;
+    try {
+      const res = await createBulkMut({ items, notifyEmail: notifyEmail?.trim() || null });
+      if (res?.errors?.length) throw new Error(res.errors[0].message);
+      const data = res?.data?.createHolidayBulk?.data;
+      if (!data) throw new Error("Gagal menambah hari libur massal");
+      if (data.queued) {
+        toast.success("Permintaan sedang diproses di latar belakang.");
+      } else {
+        toast.success(`${data.count ?? 0} hari libur berhasil ditambahkan`);
+      }
+      return data;
+    } catch (e) {
+      error.value = cleanMessage(e) || "Gagal menambah hari libur massal. Coba lagi.";
+      toast.error(error.value);
+      return null;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  // Ubah banyak hari libur sekaligus. `items` = daftar HolidayBulkUpdateInput (tiap item wajib id).
+  async function updateHolidayBulk(items, notifyEmail = null) {
+    error.value = "";
+    loading.value = true;
+    try {
+      const res = await updateBulkMut({ items, notifyEmail: notifyEmail?.trim() || null });
+      if (res?.errors?.length) throw new Error(res.errors[0].message);
+      const data = res?.data?.updateHolidayBulk?.data;
+      if (!data) throw new Error("Gagal mengubah hari libur massal");
+      if (data.queued) {
+        toast.success("Permintaan sedang diproses di latar belakang.");
+      } else {
+        toast.success(`${data.count ?? 0} hari libur berhasil diperbarui`);
+      }
+      return data;
+    } catch (e) {
+      error.value = cleanMessage(e) || "Gagal mengubah hari libur massal. Coba lagi.";
+      toast.error(error.value);
+      return null;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  return {
+    createHoliday,
+    editHoliday,
+    deleteHoliday,
+    createHolidayBulk,
+    updateHolidayBulk,
+    error,
+    loading,
+  };
 }

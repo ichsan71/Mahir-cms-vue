@@ -8,6 +8,8 @@ import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { PERM } from "../permissions";
 import HolidayMonthMini from "../components/HolidayMonthMini.vue";
 import HolidayFormModal from "../components/HolidayFormModal.vue";
+import HolidayBulkModal from "../components/HolidayBulkModal.vue";
+import HolidayBulkEditModal from "../components/HolidayBulkEditModal.vue";
 import { formatDate } from "@/shared/utils/format";
 import {
   ChevronLeftIcon,
@@ -16,16 +18,26 @@ import {
   CalendarDaysIcon,
   PencilSquareIcon,
   MagnifyingGlassIcon,
+  Square2StackIcon,
 } from "@heroicons/vue/24/outline";
 
 const auth = useAuthStore();
 const canCreate = computed(() => auth.can(PERM.CREATE));
 const canEdit = computed(() => auth.can(PERM.EDIT));
 const canDelete = computed(() => auth.can(PERM.DELETE));
+const canCreateBulk = computed(() => auth.can(PERM.CREATE_BULK));
+const canUpdateBulk = computed(() => auth.can(PERM.UPDATE_BULK));
 
 const year = ref(new Date().getFullYear());
 const { holidayByDate, sortedHolidays, loading, refetch, dateKey } = useHolidays(year);
-const { createHoliday, editHoliday, deleteHoliday, loading: saving } = useHolidayForm();
+const {
+  createHoliday,
+  editHoliday,
+  deleteHoliday,
+  createHolidayBulk,
+  updateHolidayBulk,
+  loading: saving,
+} = useHolidayForm();
 
 const months = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 const todayKey = (() => {
@@ -123,6 +135,26 @@ async function handleDelete(id) {
   }
 }
 
+// --- Bulk ---
+const bulkModalOpen = ref(false);
+const bulkEditModalOpen = ref(false);
+
+async function handleBulkSave({ items }) {
+  const result = await createHolidayBulk(items);
+  if (result) {
+    bulkModalOpen.value = false;
+    await refetch();
+  }
+}
+
+async function handleBulkEditSave({ items }) {
+  const result = await updateHolidayBulk(items);
+  if (result) {
+    bulkEditModalOpen.value = false;
+    await refetch();
+  }
+}
+
 function prevYear() {
   year.value -= 1;
 }
@@ -141,14 +173,32 @@ function thisYear() {
       <h1 class="text-2xl font-bold text-slate-900">Kalender Tahunan</h1>
       <p class="text-sm text-mahir-muted">Kelola hari libur / tanggal merah yang dipakai di seluruh sistem</p>
     </div>
-    <button
-      v-if="canCreate"
-      type="button"
-      class="inline-flex items-center gap-1.5 rounded-lg bg-mahir-primary px-4 py-2 text-sm font-semibold text-white hover:brightness-110"
-      @click="openCreate()"
-    >
-      <PlusIcon class="h-4 w-4" /> Tambah Hari Libur
-    </button>
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        v-if="canUpdateBulk"
+        type="button"
+        class="inline-flex items-center gap-1.5 rounded-lg border border-mahir-border bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        @click="bulkEditModalOpen = true"
+      >
+        <PencilSquareIcon class="h-4 w-4" /> Ubah Massal
+      </button>
+      <button
+        v-if="canCreateBulk"
+        type="button"
+        class="inline-flex items-center gap-1.5 rounded-lg border border-mahir-border bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        @click="bulkModalOpen = true"
+      >
+        <Square2StackIcon class="h-4 w-4" /> Tambah Massal
+      </button>
+      <button
+        v-if="canCreate"
+        type="button"
+        class="inline-flex items-center gap-1.5 rounded-lg bg-mahir-primary px-4 py-2 text-sm font-semibold text-white hover:brightness-110"
+        @click="openCreate()"
+      >
+        <PlusIcon class="h-4 w-4" /> Tambah Hari Libur
+      </button>
+    </div>
   </div>
 
   <!-- Navigasi tahun -->
@@ -292,5 +342,22 @@ function thisYear() {
     :can-delete="canDelete"
     @save="handleSave"
     @delete="handleDelete"
+  />
+
+  <!-- Modal tambah massal -->
+  <HolidayBulkModal
+    v-model:open="bulkModalOpen"
+    :saving="saving"
+    :holiday-by-date="holidayByDate"
+    @save="handleBulkSave"
+  />
+
+  <!-- Modal ubah massal (libur tahun aktif) -->
+  <HolidayBulkEditModal
+    v-model:open="bulkEditModalOpen"
+    :saving="saving"
+    :year="year"
+    :holidays="sortedHolidays"
+    @save="handleBulkEditSave"
   />
 </template>
