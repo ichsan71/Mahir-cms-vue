@@ -10,8 +10,8 @@ export function useLeaveAtWorkHourApprovals() {
   const auth = useAuthStore();
 
   const search = ref("");
-  // Default tab Persetujuan = hanya tugas yang "menunggu" (PENDING), selaras dgn
-  // tab Pengajuan & Persetujuan cuti. Pengguna tetap bisa ganti lewat dropdown.
+  // Default "PENDING": inbox fokus ke yang perlu ditindak (selaras Persetujuan
+  // cuti). Yang belum giliran (WAITING) dilihat lewat filter "Belum Giliran".
   const status = ref("PENDING");
   const page = ref(1);
   const pageSize = ref(10);

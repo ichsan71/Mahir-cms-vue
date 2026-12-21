@@ -17,7 +17,7 @@ const STATUS_MAP = {
   pending: { label: "Menunggu", cls: WARNING },
   final: { label: "Final", cls: INFO },
   // Baris persetujuan (PayslipApproval)
-  waiting: { label: "Menunggu", cls: WARNING },
+  waiting: { label: "Belum Giliran", cls: MUTED }, // approver sebelumnya belum memutuskan
   approved: { label: "Disetujui", cls: SUCCESS },
   rejected: { label: "Ditolak", cls: DANGER },
 };
@@ -43,7 +43,9 @@ export function isSubmittable(status) {
 // Apakah baris persetujuan masih menunggu aksi approver.
 export function isPendingApproval(status) {
   const s = String(status || "").toLowerCase();
-  return s === "waiting" || s === "pending" || s === "submitted";
+  // WAITING = belum giliran (approver sebelumnya belum memutuskan) → TIDAK bisa
+  // ditindak; hanya PENDING (giliran approver ini) yang boleh disetujui/ditolak.
+  return s === "pending" || s === "submitted";
 }
 
 // Bangun langkah stepper persetujuan: urut berdasarkan `order`, lalu tandai state

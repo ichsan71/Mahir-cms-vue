@@ -19,6 +19,8 @@ const MAP = {
   inactive: { label: "Non-Aktif", cls: MUTED },
   // Cuti & approval
   pending: { label: "Menunggu", cls: WARNING },
+  // Approval berantai: belum giliran approver ini (approver sebelumnya belum memutuskan).
+  waiting: { label: "Belum Giliran", cls: MUTED },
   approved: { label: "Disetujui", cls: SUCCESS },
   rejected: { label: "Ditolak", cls: DANGER },
   cancelled: { label: "Dibatalkan", cls: MUTED },

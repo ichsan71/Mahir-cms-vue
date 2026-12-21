@@ -15,23 +15,8 @@ const localSearch = ref(filters.search);
 // Pilihan status dari enum backend (OvertimeStatusChoices).
 const { options: statusOptions, loading: statusLoading } = useEnumChoices("OVERTIME_STATUS");
 
-// Default tampilan awal = hanya pengajuan yang "menunggu persetujuan" (PENDING).
-function matchWaiting(opt) {
-  const t = `${opt.value ?? ""} ${opt.label ?? ""}`.toLowerCase();
-  return t.includes("menunggu") || t.includes("tunggu") || t.includes("wait") || t.includes("pending");
-}
-
-let statusDefaultApplied = false;
-watch(
-  statusOptions,
-  (opts) => {
-    if (statusDefaultApplied || filters.statusTouched || !opts?.length) return;
-    const waiting = opts.find(matchWaiting);
-    if (waiting) filters.status = waiting.value;
-    statusDefaultApplied = true;
-  },
-  { immediate: true },
-);
+// Default "PENDING" kini di-set langsung di overtimeFilters.store (bukan dicocokkan
+// dari label enum setelah opsi termuat).
 
 let timeoutId = null;
 function debouncedCommit() {

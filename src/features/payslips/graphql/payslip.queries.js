@@ -165,6 +165,9 @@ export const GET_PAYSLIP = gql`
             approver {
               id
               fullName
+              level {
+                name
+              }
             }
           }
         }
@@ -214,6 +217,24 @@ export const LIST_PAYSLIP_APPROVAL = gql`
               level {
                 id
                 name
+              }
+            }
+            # Seluruh rantai persetujuan slip ini (dari master approver penggajian),
+            # utk kolom Alur + timeline saat baris dibuka.
+            approvals {
+              results {
+                id
+                order
+                status
+                actedAt
+                remark
+                approver {
+                  id
+                  fullName
+                  level {
+                    name
+                  }
+                }
               }
             }
           }

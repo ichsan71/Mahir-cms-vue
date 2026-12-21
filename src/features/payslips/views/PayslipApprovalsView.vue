@@ -48,6 +48,45 @@ function unitNames(emp) {
   return (emp?.units ?? []).map((u) => u.name).join(", ") || "—";
 }
 
+// ── Alur persetujuan (rantai dari master approver penggajian) ───────────────
+// Kolom "Alur" menampilkan semua step SEBARIS: titik status + nama, dipisah ›.
+function chain(row) {
+  return [...(row?.payslip?.approvals?.results ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+}
+function lc(v) {
+  return String(v ?? "").toLowerCase();
+}
+function isMine(a) {
+  const me = auth.employee?.id;
+  return me != null && String(a?.approver?.id) === String(me);
+}
+// Titik: hijau/merah penuh, kuning berongga (giliran), abu (belum giliran).
+function stepDot(a) {
+  const s = lc(a.status);
+  if (s === "approved") return "bg-mahir-success";
+  if (s === "rejected") return "bg-mahir-danger";
+  if (s === "pending") return "border-2 border-mahir-warning bg-white";
+  return "bg-slate-300";
+}
+function stepName(a, row) {
+  if (String(a.id) === String(row.id)) return "font-semibold text-mahir-primary";
+  const s = lc(a.status);
+  if (s === "approved") return "text-mahir-success";
+  if (s === "rejected") return "text-mahir-danger";
+  if (s === "pending") return "font-medium text-amber-700";
+  return "text-slate-500";
+}
+// Tooltip per step: status + waktu aksi + catatan.
+function stepTitle(a) {
+  const s = lc(a.status);
+  const label =
+    s === "approved" ? "Disetujui" : s === "rejected" ? "Ditolak" : s === "pending" ? "Menunggu keputusan" : "Belum giliran";
+  const when = a.actedAt ? ` · ${formatDate(a.actedAt)}` : "";
+  const level = a.approver?.level?.name ? ` (${a.approver.level.name})` : "";
+  const note = a.remark ? `\n“${a.remark}”` : "";
+  return `${a.approver?.fullName ?? "—"}${level}: ${label}${when}${note}`;
+}
+
 const canAct = computed(() => auth.can(PERM.APPROVE) || auth.can(PERM.REJECT));
 
 // ── Seleksi massal (hanya baris yang masih menunggu) ────────────────────────
@@ -221,7 +260,7 @@ const fieldCls =
             <th class="px-4 py-3 font-semibold">Level</th>
             <th class="px-4 py-3 font-semibold">Periode</th>
             <th class="px-4 py-3 text-right font-semibold">Gaji Bersih</th>
-            <th class="px-4 py-3 font-semibold">Approver</th>
+            <th class="px-4 py-3 font-semibold">Alur Persetujuan</th>
             <th class="px-4 py-3 text-center font-semibold">Status</th>
             <th class="px-4 py-3 text-center font-semibold">Aksi</th>
           </tr>
@@ -259,7 +298,23 @@ const fieldCls =
             <td class="px-4 py-3 text-right font-bold text-slate-800">
               {{ money(row.payslip?.netPay, row.payslip?.currency) }}
             </td>
-            <td class="px-4 py-3 text-slate-600">{{ row.approver?.fullName ?? "-" }}</td>
+            <td class="px-4 py-3">
+              <div v-if="chain(row).length" class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                <template v-for="(a, i) in chain(row)" :key="a.id">
+                  <span v-if="i > 0" class="text-slate-300" aria-hidden="true">›</span>
+                  <span class="inline-flex items-center gap-1 whitespace-nowrap text-[12.5px]" :title="stepTitle(a)">
+                    <span class="h-2 w-2 flex-shrink-0 rounded-full" :class="stepDot(a)"></span>
+                    <span :class="stepName(a, row)">{{ a.approver?.fullName ?? "—" }}</span>
+                    <span
+                      v-if="isMine(a)"
+                      class="rounded bg-mahir-primary-soft px-1 text-[10.5px] font-semibold text-mahir-primary"
+                      >Anda</span
+                    >
+                  </span>
+                </template>
+              </div>
+              <span v-else class="text-slate-600">{{ row.approver?.fullName ?? "-" }}</span>
+            </td>
             <td class="px-4 py-3 text-center">
               <span
                 class="inline-block rounded-full px-2.5 py-0.5 text-[12px] font-medium"
@@ -268,8 +323,9 @@ const fieldCls =
                 {{ statusMeta(row.status).label }}
               </span>
             </td>
-            <td class="px-4 py-3">
-              <div class="flex items-center justify-center gap-1.5">
+            <td class="w-px px-3 py-3">
+              <!-- Tombol aksi ditumpuk vertikal agar kolom sempit (tabel tak perlu scroll horizontal) -->
+              <div class="flex flex-col items-center gap-1">
                 <button
                   v-if="auth.can(PERM.GET) && row.payslip?.id"
                   class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200"

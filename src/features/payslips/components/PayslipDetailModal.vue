@@ -6,13 +6,13 @@
 import { computed } from "vue";
 import { useQuery } from "@vue/apollo-composable";
 import BaseModal from "@/shared/components/BaseModal.vue";
-import ApprovalStepper from "./ApprovalStepper.vue";
+import ApprovalTimeline from "@/shared/components/ApprovalTimeline.vue";
 import { GET_PAYSLIP } from "../graphql/payslip.queries";
 import { statusMeta } from "../constants";
 import { usePayslipPrint } from "../composables/usePayslipPrint";
 import { categoryLabel, categoryBadgeClass } from "@/features/salaryComponentTypes/constants";
 import { formatDate } from "@/shared/utils/format";
-import { PrinterIcon } from "@heroicons/vue/24/outline";
+import { PrinterIcon, BuildingOffice2Icon } from "@heroicons/vue/24/outline";
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -60,6 +60,10 @@ const adjustmentNote = computed(() => {
 // Gabungkan nama unit (relasi many) menjadi satu teks.
 function unitNames(emp) {
   return (emp?.units ?? []).map((u) => u.name).join(", ") || "—";
+}
+// Nama perusahaan karyawan (relasi many) — utamakan nama legal bila ada.
+function companyNames(emp) {
+  return (emp?.companies ?? []).map((c) => c.legalName || c.name).filter(Boolean).join(", ");
 }
 
 function money(v, currency) {
@@ -110,6 +114,10 @@ function signed(v, currency) {
             <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" :class="badge.cls">
               {{ badge.label }}
             </span>
+          </div>
+          <div v-if="companyNames(p.employee)" class="mt-0.5 inline-flex items-center gap-1 text-[12.5px] font-medium text-slate-700">
+            <BuildingOffice2Icon class="h-3.5 w-3.5 text-slate-400" />
+            {{ companyNames(p.employee) }}
           </div>
           <div class="mt-0.5 text-[12px] text-slate-500">{{ unitNames(p.employee) }} · {{ p.employee?.level?.name ?? "—" }}</div>
           <div class="mt-0.5 text-[12px] text-slate-500">
@@ -285,11 +293,10 @@ function signed(v, currency) {
       </div>
 
       <!-- Jejak persetujuan -->
+      <!-- Jejak persetujuan: timeline sama dgn Persetujuan cuti/izin/lembur
+           (judul "Alur persetujuan · x/y" dari komponen). -->
       <div v-if="approvals.length" class="rounded-xl border border-mahir-border px-4 py-3">
-        <h3 class="mb-3 text-[11px] font-semibold uppercase tracking-wide text-mahir-primary">
-          Jejak Persetujuan
-        </h3>
-        <ApprovalStepper :approvals="approvals" />
+        <ApprovalTimeline :steps="approvals" />
       </div>
     </div>
 

@@ -38,6 +38,21 @@ export const LIST_OVERTIME_APPROVAL = gql`
             employee {
               fullName
             }
+            # Seluruh rantai persetujuan lembur ini (timeline di kartu).
+            approvals {
+              id
+              order
+              status
+              actedAt
+              remark
+              approver {
+                id
+                fullName
+                level {
+                  name
+                }
+              }
+            }
           }
         }
       }

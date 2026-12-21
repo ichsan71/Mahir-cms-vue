@@ -1,9 +1,10 @@
 <script setup>
 import StatusBadge from "@/shared/components/StatusBadge.vue";
+import ApprovalTimeline from "@/shared/components/ApprovalTimeline.vue";
 import { formatDate } from "@/shared/utils/format";
 import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { PERM } from "../permissions";
-import { CalendarDaysIcon, PaperClipIcon, UserCircleIcon, CheckIcon, XMarkIcon } from "@heroicons/vue/24/outline";
+import { CalendarDaysIcon, PaperClipIcon, CheckIcon, XMarkIcon } from "@heroicons/vue/24/outline";
 
 import { isLeaveApprovalActionable } from "../utils/selectable";
 
@@ -24,27 +25,16 @@ function badgeKey(s) {
   return String(s ?? "").toLowerCase();
 }
 
-// Masih menunggu keputusan approver (status APPROVAL) → boleh setujui/tolak.
-function isPending(s) {
-  const k = badgeKey(s);
-  return !(k.includes("approve") || k.includes("setuju") || k.includes("reject") || k.includes("tolak"));
-}
-
-// Cuti-nya sudah dibatalkan (leave.status = CANCELLED) → tak ada yang perlu
-// disetujui/ditolak lagi, sembunyikan tombol aksi meski approval masih PENDING.
-function isLeaveCancelled(row) {
-  const k = badgeKey(row?.leave?.status);
-  return k.includes("cancel") || k.includes("batal");
-}
-
 // Aksen warna kiri kartu berdasarkan status persetujuan.
+// WAITING (belum giliran) = abu-abu, PENDING (giliran) = kuning.
 function accent(s) {
   const k = badgeKey(s);
   if (k.includes("approve") || k.includes("setuju")) return "bg-mahir-success";
   if (k.includes("reject") || k.includes("tolak")) return "bg-mahir-danger";
-  if (k.includes("pend") || k.includes("wait") || k.includes("tunggu")) return "bg-mahir-warning";
+  if (k.includes("pend") || k.includes("tunggu")) return "bg-mahir-warning";
   return "bg-slate-300";
 }
+
 </script>
 
 <template>
@@ -60,7 +50,7 @@ function accent(s) {
       <div
         v-for="row in approvals"
         :key="row.id"
-        class="group flex items-stretch gap-3.5 overflow-hidden rounded-xl border border-mahir-border bg-white p-3.5 transition hover:border-mahir-primary/40 hover:shadow-sm"
+        class="group flex flex-wrap items-stretch gap-3.5 overflow-hidden sm:flex-nowrap rounded-xl border border-mahir-border bg-white p-3.5 transition hover:border-mahir-primary/40 hover:shadow-sm"
         :class="selectable && selected.has(row.id) ? 'border-mahir-primary/50 bg-mahir-primary/5' : ''"
       >
         <!-- Checkbox seleksi massal (hanya baris yang masih bisa ditindak) -->
@@ -113,33 +103,22 @@ function accent(s) {
           <p v-if="row.leave?.reason" class="mt-0.5 line-clamp-1 text-[12.5px] text-slate-400">
             {{ row.leave.reason }}
           </p>
-          <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-mahir-muted">
-            <span class="inline-flex items-center gap-1">
-              <UserCircleIcon class="h-3.5 w-3.5" />
-              Approver: {{ row.approver?.fullName || "—" }}
-              <span v-if="row.approver?.level?.name" class="text-slate-400"
-                >· {{ row.approver.level.name }}</span
-              >
-            </span>
-            <a
-              v-if="row.leave?.attachment"
-              :href="row.leave.attachment"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-1 text-mahir-primary hover:underline"
-            >
-              <PaperClipIcon class="h-3.5 w-3.5" /> Lampiran
-            </a>
-          </div>
-        </div>
-
-        <!-- Status + aksi -->
-        <div class="flex flex-shrink-0 flex-col items-end gap-2">
-          <StatusBadge :status="badgeKey(row.status)" />
-          <div
-            v-if="isPending(row.status) && !isLeaveCancelled(row) && (auth.can(PERM.APPROVE) || auth.can(PERM.REJECT))"
-            class="flex items-center gap-1.5"
+          <a
+            v-if="row.leave?.attachment"
+            :href="row.leave.attachment"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="mt-1 inline-flex items-center gap-1 text-[12px] text-mahir-primary hover:underline"
           >
+            <PaperClipIcon class="h-3.5 w-3.5" /> Lampiran
+          </a>
+
+          <!-- Status baris ini + aksi -->
+          <div class="mt-2.5 flex flex-wrap items-center gap-2">
+            <StatusBadge :status="badgeKey(row.status)" />
+            <template
+              v-if="isLeaveApprovalActionable(row) && (auth.can(PERM.APPROVE) || auth.can(PERM.REJECT))"
+            >
             <button
               v-if="auth.can(PERM.REJECT)"
               class="inline-flex items-center gap-1 rounded-lg border border-mahir-danger/30 px-2.5 py-1 text-[12px] font-semibold text-mahir-danger hover:bg-mahir-danger-soft"
@@ -156,8 +135,17 @@ function accent(s) {
             >
               <CheckIcon class="h-3.5 w-3.5" /> Setujui
             </button>
+            </template>
           </div>
         </div>
+
+        <!-- Panel kanan: timeline alur persetujuan (semua approver, urut order) -->
+        <ApprovalTimeline
+          v-if="row.leave?.approvals?.length"
+          :steps="row.leave.approvals"
+          :current-id="row.id"
+          class="w-full flex-shrink-0 border-t border-mahir-border pt-3 sm:w-[300px] sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0"
+        />
       </div>
     </div>
   </div>

@@ -4,16 +4,17 @@ import { ref } from "vue";
 // State filter & pagination pengajuan lembur (overtime) — selaras dengan OvertimeParams.
 export const useOvertimeFiltersStore = defineStore("overtimeFilters", () => {
   const search = ref("");
-  const status = ref(""); // OvertimeStatusChoices, "" = semua
-  // Apakah pengguna sudah pernah memilih status sendiri. Selama false, toolbar
-  // boleh men-default ke "menunggu persetujuan" saat opsi enum pertama termuat.
+  // Default "PENDING" (OvertimeStatusChoices: DRAFT/PENDING/APPROVED/REJECTED/CANCELLED),
+  // langsung di store agar query pertama sudah terfilter (tanpa kedip "Semua").
+  const status = ref("PENDING"); // "" = semua
+  // Apakah pengguna sudah pernah memilih status sendiri (dipakai showDrafts()).
   const statusTouched = ref(false);
   const page = ref(1);
   const pageSize = ref(10);
 
   function reset() {
     search.value = "";
-    status.value = "";
+    status.value = "PENDING";
     statusTouched.value = false;
     page.value = 1;
   }

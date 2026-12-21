@@ -305,33 +305,31 @@ const canSelectRow = computed(() => canSelect.value || canBulkEdit.value);
       <table class="w-full text-left text-sm">
         <thead>
           <tr class="border-b border-mahir-border text-xs uppercase tracking-wide text-slate-400">
-            <th v-if="canSelectRow" class="px-4 py-3">
+            <th v-if="canSelectRow" class="px-3 py-3">
               <input type="checkbox" :checked="allSelected" @change="toggleAll" />
             </th>
-            <th class="px-4 py-3 font-semibold">Karyawan</th>
-            <th class="px-4 py-3 font-semibold">Unit</th>
-            <th class="px-4 py-3 font-semibold">Level</th>
-            <th class="px-4 py-3 font-semibold">Periode</th>
-            <th class="px-4 py-3 text-right font-semibold">Gaji Kotor</th>
-            <th class="px-4 py-3 text-right font-semibold">Potongan</th>
-            <th class="px-4 py-3 text-right font-semibold">Gaji Bersih</th>
-            <th class="px-4 py-3 text-center font-semibold">Status</th>
-            <th class="px-4 py-3 text-center font-semibold">Aksi</th>
+            <th class="px-3 py-3 font-semibold">Karyawan</th>
+            <th class="px-3 py-3 font-semibold">Periode</th>
+            <th class="whitespace-nowrap px-3 py-3 text-right font-semibold">Gaji Kotor</th>
+            <th class="whitespace-nowrap px-3 py-3 text-right font-semibold">Potongan</th>
+            <th class="whitespace-nowrap px-3 py-3 text-right font-semibold">Gaji Bersih</th>
+            <th class="px-3 py-3 text-center font-semibold">Status</th>
+            <th class="px-3 py-3 text-center font-semibold">Aksi</th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="loading && !payslips.length">
-            <td :colspan="canSelectRow ? 10 : 9" class="px-4 py-8 text-center text-slate-400">Memuat data…</td>
+            <td :colspan="canSelectRow ? 8 : 7" class="px-4 py-8 text-center text-slate-400">Memuat data…</td>
           </tr>
           <tr v-else-if="!payslips.length">
-            <td :colspan="canSelectRow ? 10 : 9" class="px-4 py-8 text-center text-slate-400">Belum ada slip gaji.</td>
+            <td :colspan="canSelectRow ? 8 : 7" class="px-4 py-8 text-center text-slate-400">Belum ada slip gaji.</td>
           </tr>
           <tr
             v-for="row in payslips"
             :key="row.id"
             class="border-b border-mahir-border last:border-0 hover:bg-slate-50/60"
           >
-            <td v-if="canSelectRow" class="px-4 py-3">
+            <td v-if="canSelectRow" class="px-3 py-3">
               <input
                 type="checkbox"
                 :checked="isSelected(row.id)"
@@ -341,16 +339,21 @@ const canSelectRow = computed(() => canSelect.value || canBulkEdit.value);
                 @change="toggle(row)"
               />
             </td>
-            <td class="px-4 py-3 font-semibold text-slate-800">{{ row.employee?.fullName ?? "-" }}</td>
-            <td class="px-4 py-3 text-slate-600">{{ unitNames(row.employee) }}</td>
-            <td class="px-4 py-3 text-slate-600">{{ row.employee?.level?.name ?? "—" }}</td>
-            <td class="px-4 py-3 text-slate-600">
-              {{ formatDate(row.periodStart) }} – {{ formatDate(row.periodEnd) }}
+            <!-- Unit & level digabung di bawah nama (hemat 2 kolom → tanpa scroll horizontal) -->
+            <td class="px-3 py-3">
+              <div class="font-semibold text-slate-800">{{ row.employee?.fullName ?? "-" }}</div>
+              <div class="mt-0.5 text-[12px] text-slate-500">
+                {{ unitNames(row.employee) }} · {{ row.employee?.level?.name ?? "—" }}
+              </div>
             </td>
-            <td class="px-4 py-3 text-right text-slate-600">{{ money(row.gross, row.currency) }}</td>
-            <td class="px-4 py-3 text-right text-mahir-danger">{{ money(row.totalDeduction, row.currency) }}</td>
-            <td class="px-4 py-3 text-right font-bold text-slate-800">{{ money(row.netPay, row.currency) }}</td>
-            <td class="px-4 py-3 text-center">
+            <td class="px-3 py-3 text-[13px] leading-snug text-slate-600">
+              <span class="whitespace-nowrap">{{ formatDate(row.periodStart) }} –</span>
+              <span class="whitespace-nowrap">{{ formatDate(row.periodEnd) }}</span>
+            </td>
+            <td class="whitespace-nowrap px-3 py-3 text-right text-slate-600">{{ money(row.gross, row.currency) }}</td>
+            <td class="whitespace-nowrap px-3 py-3 text-right text-mahir-danger">{{ money(row.totalDeduction, row.currency) }}</td>
+            <td class="whitespace-nowrap px-3 py-3 text-right font-bold text-slate-800">{{ money(row.netPay, row.currency) }}</td>
+            <td class="px-3 py-3 text-center">
               <span
                 class="inline-block rounded-full px-2.5 py-0.5 text-[12px] font-medium"
                 :class="statusMeta(row.status).cls"
@@ -364,8 +367,9 @@ const canSelectRow = computed(() => canSelect.value || canBulkEdit.value);
                 class="mt-1.5"
               />
             </td>
-            <td class="px-4 py-3">
-              <div class="flex items-center justify-center gap-1.5">
+            <td class="w-px px-3 py-3">
+              <!-- Aksi 2×2 agar kolom sempit -->
+              <div class="mx-auto grid w-max grid-cols-[2rem_2rem] gap-1.5">
                 <button
                   v-if="auth.can(PERM.GET)"
                   class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200"

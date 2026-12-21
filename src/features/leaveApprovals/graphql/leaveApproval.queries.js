@@ -37,6 +37,22 @@ export const LIST_LEAVE_APPROVAL = gql`
             leaveType {
               name
             }
+            # Seluruh rantai persetujuan cuti ini (semua approver), agar tiap
+            # approver bisa melihat step lengkap seperti di tab Pengajuan.
+            approvals {
+              id
+              order
+              status
+              actedAt
+              remark
+              approver {
+                id
+                fullName
+                level {
+                  name
+                }
+              }
+            }
           }
         }
       }

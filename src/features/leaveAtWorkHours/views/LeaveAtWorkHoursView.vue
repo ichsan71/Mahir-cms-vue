@@ -16,7 +16,9 @@ import LeaveAtWorkHourFormModal from "../components/LeaveAtWorkHourFormModal.vue
 import LeaveAtWorkHourStepModal from "../components/LeaveAtWorkHourStepModal.vue";
 import ConfirmDialog from "@/shared/components/ConfirmDialog.vue";
 import StatusBadge from "@/shared/components/StatusBadge.vue";
+import ApprovalTimeline from "@/shared/components/ApprovalTimeline.vue";
 import { useAuthStore } from "@/features/auth/stores/auth.store";
+import { useEnumChoices } from "@/shared/composables/useEnumChoices";
 import { formatDate, formatTime } from "@/shared/utils/format";
 import { PERM } from "../permissions";
 import {
@@ -134,6 +136,11 @@ function accent(s) {
   if (String(s ?? "").toUpperCase() === "PENDING") return "bg-mahir-warning";
   return "bg-slate-300";
 }
+// Filter status tab Persetujuan = status BARIS approval, bukan status izin.
+// Label diambil dari enum backend (grup LEAVE_AT_WORK_HOUR_APPROVAL_STATUS) —
+// sama seperti Persetujuan cuti/lembur/penggajian agar teksnya seragam.
+const { options: approvalStatusOptions } = useEnumChoices("LEAVE_AT_WORK_HOUR_APPROVAL_STATUS");
+
 // Jam izin "HH:mm:ss" → "HH:mm".
 function fmtTime(t) {
   return t ? String(t).slice(0, 5) : null;
@@ -175,14 +182,10 @@ watch(apprItems, () => {
 // Pilihan jumlah baris per halaman (tab Persetujuan).
 const PAGE_SIZES = [10, 30, 50, 100];
 
-const STATUS_FILTERS = [
-  { value: "", label: "Semua status" },
-  { value: "DRAFT", label: "Draft" },
-  { value: "PENDING", label: "Menunggu" },
-  { value: "APPROVED", label: "Disetujui" },
-  { value: "REJECTED", label: "Ditolak" },
-  { value: "CANCELLED", label: "Dibatalkan" },
-];
+// Filter status tab Pengajuan = status izin. Label dari enum backend (grup
+// LEAVE_AT_WORK_HOUR_STATUS) — seragam dgn Pengajuan cuti yang pakai LEAVE_STATUS.
+// Nilai = nama enum (DRAFT/PENDING/…); default tetap "PENDING" (useLeaveAtWorkHours).
+const { options: statusOptions } = useEnumChoices("LEAVE_AT_WORK_HOUR_STATUS");
 
 // ── Ajukan / Ubah ──────────────────────────────────────────────────────────
 const modalOpen = ref(false);
@@ -376,7 +379,8 @@ async function handleStepSubmit(payload) {
           v-model="myStatus"
           class="rounded-lg border border-mahir-border px-3 py-1.5 text-sm focus:border-mahir-primary focus:outline-none focus:ring-1 focus:ring-mahir-primary"
         >
-          <option v-for="f in STATUS_FILTERS" :key="f.value" :value="f.value">{{ f.label }}</option>
+          <option value="">Semua status</option>
+          <option v-for="f in statusOptions" :key="f.value" :value="f.value">{{ f.label }}</option>
         </select>
       </div>
 
@@ -672,7 +676,8 @@ async function handleStepSubmit(payload) {
             v-model="apprStatus"
             class="rounded-lg border border-mahir-border px-3 py-1.5 text-sm focus:border-mahir-primary focus:outline-none focus:ring-1 focus:ring-mahir-primary"
           >
-            <option v-for="f in STATUS_FILTERS" :key="f.value" :value="f.value">{{ f.label }}</option>
+            <option value="">Semua status</option>
+            <option v-for="f in approvalStatusOptions" :key="f.value" :value="f.value">{{ f.label }}</option>
           </select>
           <label class="flex items-center gap-1.5 text-[13px] text-mahir-muted">
             Tampilkan
@@ -733,7 +738,7 @@ async function handleStepSubmit(payload) {
           <div
             v-for="row in apprItems"
             :key="row.id"
-            class="group flex items-stretch gap-3.5 overflow-hidden rounded-xl border border-mahir-border bg-white p-3.5 transition hover:border-mahir-primary/40 hover:shadow-sm"
+            class="group flex flex-wrap items-stretch gap-3.5 overflow-hidden sm:flex-nowrap rounded-xl border border-mahir-border bg-white p-3.5 transition hover:border-mahir-primary/40 hover:shadow-sm"
             :class="canBulk && selected.has(row.id) ? 'border-mahir-primary/50 bg-mahir-primary/5' : ''"
           >
             <!-- Checkbox seleksi massal (hanya baris yang masih bisa ditindak) -->
@@ -797,30 +802,20 @@ async function handleStepSubmit(payload) {
               <p v-if="row.leaveAtWorkHour?.reason" class="mt-0.5 line-clamp-1 text-[12.5px] text-slate-400">
                 {{ row.leaveAtWorkHour.reason }}
               </p>
-              <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-mahir-muted">
-                <span class="inline-flex items-center gap-1">
-                  <UserCircleIcon class="h-3.5 w-3.5" />
-                  Approver: {{ approverName(row) }}
-                </span>
-                <a
-                  v-if="row.leaveAtWorkHour?.attachment"
-                  :href="row.leaveAtWorkHour.attachment"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="inline-flex items-center gap-1 text-mahir-primary hover:underline"
-                >
-                  <PaperClipIcon class="h-3.5 w-3.5" /> Lampiran
-                </a>
-              </div>
-            </div>
-
-            <!-- Status + aksi -->
-            <div class="flex flex-shrink-0 flex-col items-end gap-2">
-              <StatusBadge :status="badgeKey(row.status)" />
-              <div
-                v-if="isApprovalActionable(row) && (canApprove || canReject)"
-                class="flex items-center gap-1.5"
+              <a
+                v-if="row.leaveAtWorkHour?.attachment"
+                :href="row.leaveAtWorkHour.attachment"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="mt-1 inline-flex items-center gap-1 text-[12px] text-mahir-primary hover:underline"
               >
+                <PaperClipIcon class="h-3.5 w-3.5" /> Lampiran
+              </a>
+
+              <!-- Status baris ini + aksi (hanya PENDING yang bisa ditindak) -->
+              <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                <StatusBadge :status="badgeKey(row.status)" />
+                <template v-if="isApprovalActionable(row) && (canApprove || canReject)">
                 <button
                   v-if="canReject"
                   type="button"
@@ -839,8 +834,17 @@ async function handleStepSubmit(payload) {
                 >
                   <CheckIcon class="h-3.5 w-3.5" /> Setujui
                 </button>
+                </template>
               </div>
             </div>
+
+            <!-- Panel kanan: timeline alur persetujuan (semua approver, urut order) -->
+            <ApprovalTimeline
+              v-if="row.leaveAtWorkHour?.approvals?.length"
+              :steps="row.leaveAtWorkHour.approvals"
+              :current-id="row.id"
+              class="w-full flex-shrink-0 border-t border-mahir-border pt-3 sm:w-[300px] sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0"
+            />
           </div>
         </div>
       </div>

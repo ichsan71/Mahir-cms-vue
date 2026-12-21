@@ -47,7 +47,7 @@ function dateOnly(v) {
 
 <template>
   <!-- Compact (list): titik + teks ringkas -->
-  <div v-if="compact" class="flex items-center justify-center gap-1.5">
+  <div v-if="compact" class="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5">
     <span class="flex items-center gap-1">
       <span
         v-for="(s, i) in steps"
@@ -56,7 +56,7 @@ function dateOnly(v) {
         :class="dotClass(s.state)"
       />
     </span>
-    <span class="text-[11px] font-medium" :class="summary.cls">{{ summary.text }}</span>
+    <span class="text-[11px] font-medium leading-tight" :class="summary.cls">{{ summary.text }}</span>
   </div>
 
   <!-- Penuh (detail): stepper vertikal -->

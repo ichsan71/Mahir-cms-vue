@@ -160,6 +160,21 @@ export const LIST_LEAVE_AT_WORK_HOUR_APPROVAL = gql`
               id
               name
             }
+            # Seluruh rantai persetujuan izin ini (timeline di kartu).
+            approvals {
+              id
+              order
+              status
+              actedAt
+              remark
+              approver {
+                id
+                fullName
+                level {
+                  name
+                }
+              }
+            }
           }
         }
       }

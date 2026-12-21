@@ -7,8 +7,8 @@ export const PAGE_SIZES = [10, 30, 50, 100];
 // State filter & pagination persetujuan lembur — selaras dengan OvertimeApprovalParams.
 export const useOvertimeApprovalFiltersStore = defineStore("overtimeApprovalFilters", () => {
   const search = ref("");
-  // Default "PENDING": tab Persetujuan hanya menampilkan yang butuh persetujuan
-  // (difilter di backend). User bisa ganti ke Semua/WAITING/APPROVED/REJECTED.
+  // Default "PENDING": inbox fokus ke yang perlu ditindak; yang belum giliran
+  // (WAITING) dilihat lewat dropdown status.
   // Nilai = nama enum OvertimeApprovalStatusChoices (dikirim apa adanya ke backend).
   const status = ref("PENDING"); // "" = semua
   const page = ref(1);
